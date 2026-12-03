@@ -4,7 +4,7 @@ Product: MarchSignal (formerly MarchNotify). Repository: MarchTechnology/MarchSi
 
 Original evidence: stable installer smoke tests 3/3, all foreground activations verified, 17–31 ms; rc.2 direct .NET callback 5/5, including a Git retry while all sessions were blocked. rc.1 cold start 5/5. Prior URI handlers failed foreground activation; they are retired. PowerShell scriptblock event callbacks could be delayed while native commands blocked the runspace.
 
-Current phase: v1.1.0 stable, annotated tag published at 2ffb0eb; M2 complete. M3 confirmation and mandatory-parameter feasibility proceeds separately on feat/powershell-interaction, with stable runtime unchanged. Local-first validation, Actions manual-only. Preserve profile customizations and do not publish input, credentials or local logs.
+Current phase: v1.1.0 stable, annotated tag published at 2ffb0eb. M3-A confirmed existing detection boundaries; M3-B explicit-scope feasibility tests on feat/powershell-interaction only. Stable runtime unchanged. Local-first validation, Actions manual-only. Preserve profile customizations and do not publish input, credentials or local logs.
 
 On feat/read-host: candidate 1.1.0-rc.1 adds the native Read-Host proxy and isolated lifetime monitor. No Windows runtime result for this candidate yet.
 
@@ -33,3 +33,5 @@ Latest release evidence: final v1.1.0 smoke 2/2 PASS, 24/20 ms, both first-attem
 Final M2: operator confirmed successful publication of v1.1.0 annotated Git tag, pointing to 2ffb0eb. No separate GitHub Release object is asserted. M3 begins as opt-in diagnostic probes only.
 
 M3-A: use tests/Invoke-InteractionProbe.ps1 in the already installed stable console. The explicit ScopedChoice case reuses the existing monitor only as a feasibility control. No version increment or runtime installation; collect native outcome, monitor start count, click behavior and cleanup. No hosted CI.
+
+M3-A detection matrix matched expectations; P03 and P05 expected-value checks False due to operator answers. M3-B extends explicit cooperative scope probes; do not describe these as automatic native host detection. No installation.

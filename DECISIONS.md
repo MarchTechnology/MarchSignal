@@ -11,3 +11,5 @@
 - D008: promote the accepted rc.4 implementation to v1.1.0 without runtime logic changes; final version label verification and release tag follow. Do not require repetition of the entire runtime suite for documentation/version-label-only changes.
 
 - D009: M3 starts with non-invasive opt-in probes. Do not infer generic input waits from command duration or inactivity, alter native confirmation semantics, replace ConsoleHost, patch private PowerShell internals or intercept credentials. Explicit scoped instrumentation is a separate capability from automatic detection. Promote only evidence-supported scope.
+
+- D010: M3-A verified that native confirmation, mandatory binding and direct host choice bypass the current proxy, while explicit scoped monitoring works for direct choice. M3-B tests cooperative scopes before deciding product scope. Do not enable command-wide monitoring automatically: it can notify during ordinary processing with no prompt. Retain stable v1.1.0 until a justified candidate exists.

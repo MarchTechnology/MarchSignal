@@ -5,7 +5,7 @@
 | M0 | MarchNotify 1.0.2 completion, Git interaction, direct callback, multi-window routing, failover, cleanup | Runtime PASS on original name |
 | M1 | MarchSignal repository bootstrap, namespace migration, Git updater, installer and rollback | Nine primary acceptance checks and shared installer rollback PASS |
 | M2 | Read-Host ordinary, secure and masked input, reminders, cancellation and regression | Complete: v1.1.0 local acceptance PASS and annotated tag published |
-| M3 | PowerShell confirmation and mandatory parameters | M3-A feasibility probes prepared; runtime unchanged |
+| M3 | PowerShell confirmation and mandatory parameters | M3-A detection matrix verified; M3-B explicit-scope probe pending |
 | M4 | npm/pnpm, SSH, Python and other CLI interaction | Planned; per-application detection, not universal |
 
 M1 acceptance: F11 cold start 5/5, F13 receiver failover, F14 completion, F15 single-session action, F16 all sessions blocked, plus migration and rollback. Old-name evidence does not prove the renamed package.
@@ -79,3 +79,7 @@ Operator Git output confirms annotated v1.1.0 tag creation and successful push t
 ### M3-A — feasibility probe gate
 
 Begin from the published v1.1.0 baseline. Add opt-in tests for native confirmation, missing mandatory parameter, direct host methods, Read-Host control and explicitly instrumented choice. No installed files changed. Native prompts are expected to bypass command-name proxy, but results are pending; no claim of automatic detection. See docs/POWERSHELL_INTERACTION_FEASIBILITY.md.
+
+### M3-A result and M3-B scope prototype
+
+Operator confirmed ReadHost and ScopedChoice notification/focus, and no notifications for uninstrumented NativeConfirm, Mandatory or Choice. Monitor starts 1/0/0/0/1, zero remaining runspaces for all. Expected input checks 3/5 True; Mandatory and ScopedChoice False due to literal answers differing from expected values. Source validation passed. M3-B adds only opt-in test cases for explicit native confirmation, mandatory binding, direct Prompt, ShouldContinue, and error cleanup. Generic automatic detection remains unproven; scope is not an exact prompt-entry hook. No stable runtime changes or Actions execution.

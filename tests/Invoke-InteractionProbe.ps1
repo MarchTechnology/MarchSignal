@@ -1,9 +1,9 @@
-# M3 feasibility only. Run with & in an ordinary installed MarchSignal 1.1.0 console.
+# M3 feasibility and explicit-scope prototype only. Run with & in an ordinary installed MarchSignal 1.1.0 console.
 # No installation, profile mutation, automatic answers, host replacement or input logging.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('ReadHost','NativeConfirm','Mandatory','Choice','Prompt','ShouldContinue','ScopedChoice')]
+    [ValidateSet('ReadHost','NativeConfirm','Mandatory','Choice','Prompt','ShouldContinue','ScopedChoice','ScopedConfirm','ScopedMandatory','ScopedPrompt','ScopedShouldContinue','ScopedError')]
     [string]$Case
 )
 $ErrorActionPreference = 'Stop'
@@ -30,6 +30,39 @@ function Invoke-ProbeMandatory {
     param([Parameter(Mandatory)][string]$ProbeValue)
     return ($ProbeValue -ceq 'OK')
 }
+function Invoke-ProbeScoped {
+    param([scriptblock]$Operation)
+    # Explicit caller-declared scope, not automatic detection.
+    # Keep the current native input APIs and existing stable monitor untouched.
+    $probeMonitor = $null
+    try {
+        $probeMonitor = Start-MarchSignalReadHostMonitor
+        if ($null -eq $probeMonitor) { throw 'Existing monitor did not initialize.' }
+        & $Operation
+    } finally {
+        Stop-MarchSignalReadHostMonitor -Monitor $probeMonitor
+    }
+}
+function Invoke-ProbeConfirm {
+    # Only a uniquely created synthetic fixture is targeted.
+    $fixture = Join-Path ([IO.Path]::GetTempPath()) ('MarchSignal-probe-' + [guid]::NewGuid().ToString('N') + '.tmp')
+    try {
+        [IO.File]::WriteAllText($fixture,'MarchSignal synthetic fixture')
+        Write-Host 'Choose N (No) to preserve the synthetic fixture.'
+        Microsoft.PowerShell.Management\Remove-Item -LiteralPath $fixture -Confirm:$true
+        return [IO.File]::Exists($fixture)
+    } finally {
+        if ([IO.File]::Exists($fixture)) { [IO.File]::Delete($fixture) }
+    }
+}
+function Invoke-ProbePrompt {
+    $fields = [System.Collections.ObjectModel.Collection[System.Management.Automation.Host.FieldDescription]]::new()
+    $field = [System.Management.Automation.Host.FieldDescription]::new('ProbeValue')
+    $field.SetParameterType([string])
+    $fields.Add($field)
+    $result = $Host.UI.Prompt('MarchSignal M3 probe','Enter dummy value OK.',$fields)
+    return ($null -ne $result -and $result.ContainsKey('ProbeValue') -and [string]$result['ProbeValue'] -ceq 'OK')
+}
 function Invoke-ProbeChoice {
     $choices = [System.Collections.ObjectModel.Collection[System.Management.Automation.Host.ChoiceDescription]]::new()
     $choices.Add([System.Management.Automation.Host.ChoiceDescription]::new('&Yes','Synthetic choice only.'))
@@ -50,16 +83,7 @@ switch ($Case) {
         $accepted = ((Read-Host 'Enter dummy value OK') -ceq 'OK')
     }
     'NativeConfirm' {
-        # Only a unique disposable fixture is ever targeted; no user data is touched.
-        $fixture = Join-Path ([IO.Path]::GetTempPath()) ('MarchSignal-probe-' + [guid]::NewGuid().ToString('N') + '.tmp')
-        try {
-            [IO.File]::WriteAllText($fixture,'MarchSignal synthetic fixture')
-            Write-Host 'Choose N (No) to preserve the synthetic fixture.'
-            Microsoft.PowerShell.Management\Remove-Item -LiteralPath $fixture -Confirm:$true
-            $accepted = [IO.File]::Exists($fixture)
-        } finally {
-            if ([IO.File]::Exists($fixture)) { [IO.File]::Delete($fixture) }
-        }
+        $accepted = Invoke-ProbeConfirm
     }
     'Mandatory' {
         Write-Host 'Enter dummy value OK when PowerShell requests ProbeValue.'
@@ -69,27 +93,34 @@ switch ($Case) {
         $accepted = Invoke-ProbeChoice
     }
     'Prompt' {
-        $fields = [System.Collections.ObjectModel.Collection[System.Management.Automation.Host.FieldDescription]]::new()
-        $field = [System.Management.Automation.Host.FieldDescription]::new('ProbeValue')
-        $field.SetParameterType([string])
-        $fields.Add($field)
-        $result = $Host.UI.Prompt('MarchSignal M3 probe','Enter dummy value OK.',$fields)
-        $accepted = ($null -ne $result -and $result.ContainsKey('ProbeValue') -and [string]$result['ProbeValue'] -ceq 'OK')
+        $accepted = Invoke-ProbePrompt
     }
     'ShouldContinue' {
         $accepted = Invoke-ProbeShouldContinue
     }
     'ScopedChoice' {
-        # Explicit cooperative boundary, not automatic detection.
-        # Reuse the existing Read-Host monitor only to establish feasibility.
-        # It intentionally emits the existing READHOST label and log kind.
-        $monitor = $null
+        $accepted = Invoke-ProbeScoped { Invoke-ProbeChoice }
+    }
+    'ScopedConfirm' {
+        $accepted = Invoke-ProbeScoped { Invoke-ProbeConfirm }
+    }
+    'ScopedMandatory' {
+        Write-Host 'Enter dummy value OK when PowerShell requests ProbeValue.'
+        $accepted = Invoke-ProbeScoped { Invoke-ProbeMandatory }
+    }
+    'ScopedPrompt' {
+        $accepted = Invoke-ProbeScoped { Invoke-ProbePrompt }
+    }
+    'ScopedShouldContinue' {
+        $accepted = Invoke-ProbeScoped { Invoke-ProbeShouldContinue }
+    }
+    'ScopedError' {
+        # Remain focused. Verify error propagation and finally cleanup without a prompt.
         try {
-            $monitor = Start-MarchSignalReadHostMonitor
-            if ($null -eq $monitor) { throw 'Existing monitor did not initialize.' }
-            $accepted = Invoke-ProbeChoice
-        } finally {
-            Stop-MarchSignalReadHostMonitor -Monitor $monitor
+            Invoke-ProbeScoped { throw [InvalidOperationException]::new('MarchSignal synthetic scope failure') }
+        } catch {
+            if ($_.Exception.Message -cne 'MarchSignal synthetic scope failure') { throw }
+            $accepted = $true
         }
     }
 }
