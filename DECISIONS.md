@@ -139,3 +139,5 @@
 - D072: accept C2-A 21/21, including actual EOF and fixture-owned forced child termination without END. Test actual Ctrl+C in separate disposable console, no control-handler mutation or signal injection. Recovery audit evidence is separate from full acceptance; parent crash and automatic launcher integration remain open.
 
 - D073: accept actual N06 KeyboardInterrupt and parent recovery cleanup evidence; keep strict C2-B 17/18 until omitted Python resolution and executable hash checks are verified read-only. Do not repeat Ctrl+C; no full uninterrupted harness or parent-crash acceptance. No production changes.
+
+- D074: close C2-B 18/18 using final identity and exact callback correlation (31ms, DESKTOP_SHELL). Proceed with fixed direct-vs-runpy script compatibility at ordinary site startup; report execution metadata differences separately, do not assert transparent or automatic integration. No runtime modifications or global Python hooks.
