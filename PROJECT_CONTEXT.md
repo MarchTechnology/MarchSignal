@@ -4,4 +4,4 @@ Product: MarchSignal (formerly MarchNotify). Repository: MarchTechnology/MarchSi
 
 Original evidence: stable installer smoke tests 3/3, all foreground activations verified, 17–31 ms; rc.2 direct .NET callback 5/5, including a Git retry while all sessions were blocked. rc.1 cold start 5/5. Prior URI handlers failed foreground activation; they are retired. PowerShell scriptblock event callbacks could be delayed while native commands blocked the runspace.
 
-Current phase: import source, migrate locally, verify renamed baseline, then test Read-Host feature branch. Keep unrelated profile customizations (MarchJson, FNM, Oh My Posh) intact. Use this document and milestones for cross-session context. Do not publish local profile contents, credentials or user logs.
+Current phase: renamed baseline migration and smoke test PASS on commit 8b92c29; complete regression and updater checks, then test Read-Host feature branch. See MILESTONES.md for evidence. Keep unrelated profile customizations (MarchJson, FNM, Oh My Posh) intact. Use this document and milestones for cross-session context. Do not publish local profile contents, credentials or user logs.
