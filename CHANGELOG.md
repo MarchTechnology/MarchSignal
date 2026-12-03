@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0-rc.1 (experimental)
+
+- Add opt-in Invoke-MarchSignalInteraction scope, separate enable setting, neutral interaction toast, correlated INTERACTION callback and nested scope coalescing.
+- Preserve native input and existing MTA transport/focus. Generic automatic native prompt detection deferred; source and runtime acceptance pending.
+
 ## 1.1.0
 
 - Add native Read-Host, SecureString and MaskInput interaction notifications, reminders, focus suppression and cancellation cleanup.

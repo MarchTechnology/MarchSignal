@@ -13,3 +13,5 @@
 - D009: M3 starts with non-invasive opt-in probes. Do not infer generic input waits from command duration or inactivity, alter native confirmation semantics, replace ConsoleHost, patch private PowerShell internals or intercept credentials. Explicit scoped instrumentation is a separate capability from automatic detection. Promote only evidence-supported scope.
 
 - D010: M3-A verified that native confirmation, mandatory binding and direct host choice bypass the current proxy, while explicit scoped monitoring works for direct choice. M3-B tests cooperative scopes before deciding product scope. Do not enable command-wide monitoring automatically: it can notify during ordinary processing with no prompt. Retain stable v1.1.0 until a justified candidate exists.
+
+- D011: M3-B accepted. Deliver only explicit opt-in interaction scopes in the candidate; do not claim automatic prompt detection. Separate config and neutral notification label, one scope monitor for nested operations in the same runspace. Defer generic host interception until a reliable supported extension point is established. Main unchanged.

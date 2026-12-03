@@ -18,9 +18,13 @@ function global:Write-MarchSignalReadHostTrace {
 }
 
 function global:Start-MarchSignalReadHostMonitor {
-    if (-not $global:MarchSignalConfig.Enabled -or -not $global:MarchSignalConfig.ReadHostEnabled -or [Console]::IsInputRedirected) { return }
+    param([ValidateSet('ReadHost','Interaction')][string]$Kind = 'ReadHost')
+    if (-not $global:MarchSignalConfig.Enabled -or [Console]::IsInputRedirected) { return }
+    if ($Kind -eq 'ReadHost' -and (-not $global:MarchSignalConfig.ReadHostEnabled -or $global:MarchSignalScopedMonitorActive)) { return }
+    if ($Kind -eq 'Interaction' -and -not $global:MarchSignalConfig.InteractionEnabled) { return }
     $oldExit = $global:LASTEXITCODE
-    $id = 'mr-' + [guid]::NewGuid().ToString('N').Substring(0,13)
+    $prefix = if ($Kind -eq 'Interaction') { 'mi-' } else { 'mr-' }
+    $id = $prefix + [guid]::NewGuid().ToString('N').Substring(0,13)
     $runspace = $null
     $worker = $null
     $signal = $null
@@ -39,6 +43,7 @@ function global:Start-MarchSignalReadHostMonitor {
         $null = $worker.AddParameter('Token',$global:MarchSignalSessionToken)
         $null = $worker.AddParameter('StopSignal',$signal)
         $null = $worker.AddParameter('Id',$id)
+        $null = $worker.AddParameter('Kind',$Kind)
         Write-MarchSignalReadHostTrace -Id $id -Event 'START_REQUEST'
         $async = $worker.BeginInvoke()
         return @{ Id=$id; Worker=$worker; Runspace=$runspace; Signal=$signal; Async=$async }
@@ -108,4 +113,26 @@ process {
         Set-Item -Path Function:\global:Read-Host -Value $proxy -ErrorAction Stop
         $global:MarchSignalReadHostProxy = (Get-Command Read-Host -CommandType Function -ErrorAction Stop).ScriptBlock
     } catch { Write-Warning "MarchSignal: Read-Host integration inactive: $($_.Exception.Message)" }
+}
+
+# Explicit scope only: no promise that a native prompt is actually active.
+# Invoke once, propagate output/errors, never answer or inspect input.
+function global:Invoke-MarchSignalInteraction {
+    [CmdletBinding(PositionalBinding=$false)]
+    param([Parameter(Mandatory,Position=0)][scriptblock]$ScriptBlock)
+    if ($global:MarchSignalScopedMonitorActive) {
+        & $ScriptBlock
+        return
+    }
+    $mnScopedMonitor = $null
+    try {
+        $mnScopedMonitor = Start-MarchSignalReadHostMonitor -Kind Interaction
+        if ($null -ne $mnScopedMonitor) { $global:MarchSignalScopedMonitorActive = $true }
+        & $ScriptBlock
+    } finally {
+        if ($null -ne $mnScopedMonitor) {
+            try { Stop-MarchSignalReadHostMonitor -Monitor $mnScopedMonitor }
+            finally { $global:MarchSignalScopedMonitorActive = $false }
+        }
+    }
 }

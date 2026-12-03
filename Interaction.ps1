@@ -1,10 +1,10 @@
 # Shared config and toast renderer. Import BurntToast only when needed.
 function Get-MarchSignalConfig {
-    $c = [ordered]@{ Enabled = $true; MinimumSeconds = 5; GitEnabled = $true; ReadHostEnabled = $true; ReminderSeconds = 60; ShowCommandLine = $false; ShowGitQuestion = $false }
+    $c = [ordered]@{ Enabled = $true; MinimumSeconds = 5; GitEnabled = $true; ReadHostEnabled = $true; InteractionEnabled = $true; ReminderSeconds = 60; ShowCommandLine = $false; ShowGitQuestion = $false }
     $path = Join-Path $PSScriptRoot 'config.json'
     if (Test-Path -LiteralPath $path) {
         $j = Get-Content -LiteralPath $path -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable -ErrorAction Stop
-        foreach ($k in @('Enabled','GitEnabled','ReadHostEnabled','ShowCommandLine','ShowGitQuestion')) {
+        foreach ($k in @('Enabled','GitEnabled','ReadHostEnabled','InteractionEnabled','ShowCommandLine','ShowGitQuestion')) {
             if ($j.Contains($k)) {
                 if ($j[$k] -isnot [bool]) { throw "Invalid boolean config: $k" }
                 $c[$k] = $j[$k]
@@ -37,7 +37,7 @@ function Initialize-MarchSignalDirectActivation {
 }
 
 function Show-MarchSignalToast {
-    param([string]$Token, [string]$Title, [string]$Message, [string]$Detail, [string]$Id, [switch]$Action, [switch]$ReadHost, [Threading.ManualResetEventSlim]$StopSignal)
+    param([string]$Token, [string]$Title, [string]$Message, [string]$Detail, [string]$Id, [switch]$Action, [switch]$ReadHost, [switch]$Interaction, [Threading.ManualResetEventSlim]$StopSignal)
     if ($Token -cnotmatch '^[0-9a-f]{32}$') { throw 'Invalid session token.' }
     Initialize-MarchSignalDirectActivation
     $binding = New-BTBinding -Children @(
@@ -48,6 +48,12 @@ function Show-MarchSignalToast {
     $visual = New-BTVisual -BindingGeneric $binding
     $kind = if ($Action) { 'action' } else { 'completion' }
     $launch = "marchsignal-direct:${kind}/$Token"
+    if ($Interaction) {
+        if (-not $Action -or $ReadHost -or $Id -cnotmatch '^mi-[0-9a-f]{13}$') {
+            throw 'Invalid scoped interaction notification.'
+        }
+        $launch = "marchsignal-direct:interaction/$Token/$Id"
+    }
     if ($ReadHost) {
         if (-not $Action -or $Id -cnotmatch '^mr-[0-9a-f]{13}$') {
             throw 'Invalid Read-Host notification.'

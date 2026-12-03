@@ -4,7 +4,7 @@ Product: MarchSignal (formerly MarchNotify). Repository: MarchTechnology/MarchSi
 
 Original evidence: stable installer smoke tests 3/3, all foreground activations verified, 17–31 ms; rc.2 direct .NET callback 5/5, including a Git retry while all sessions were blocked. rc.1 cold start 5/5. Prior URI handlers failed foreground activation; they are retired. PowerShell scriptblock event callbacks could be delayed while native commands blocked the runspace.
 
-Current phase: v1.1.0 stable, annotated tag published at 2ffb0eb. M3-A confirmed existing detection boundaries; M3-B explicit-scope feasibility tests on feat/powershell-interaction only. Stable runtime unchanged. Local-first validation, Actions manual-only. Preserve profile customizations and do not publish input, credentials or local logs.
+Current phase: v1.1.0 stable on main. M3-B explicit scope feasibility 10/10 PASS; candidate v1.2.0-rc.1 on feat/powershell-interaction adds an opt-in scoped API. Generic automatic prompt detection deferred; local validation only.
 
 On feat/read-host: candidate 1.1.0-rc.1 adds the native Read-Host proxy and isolated lifetime monitor. No Windows runtime result for this candidate yet.
 
@@ -35,3 +35,7 @@ Final M2: operator confirmed successful publication of v1.1.0 annotated Git tag,
 M3-A: use tests/Invoke-InteractionProbe.ps1 in the already installed stable console. The explicit ScopedChoice case reuses the existing monitor only as a feasibility control. No version increment or runtime installation; collect native outcome, monitor start count, click behavior and cleanup. No hosted CI.
 
 M3-A detection matrix matched expectations; P03 and P05 expected-value checks False due to operator answers. M3-B extends explicit cooperative scope probes; do not describe these as automatic native host detection. No installation.
+
+### M3-B acceptance and M3-C candidate
+
+Operator checklist 10/10 PASS on bbc9c9c and installed stable 1.1.0. Five explicit prompts verified first-attempt foreground in 26, 27, 30, 27, 18 ms (mean 25.6); all six scoped probes returned expected native results and zero remaining runspaces. Exception scope disposed in 32 ms with no send. M3-A mandatory baseline expected-value check remains False due to supplied dummy answer, not a detection failure. No documented generic host prompt-enter/leave event was established; defer transparent automatic detection rather than rely on heuristics or internal hooks. Candidate 1.2.0-rc.1 introduces explicit Invoke-MarchSignalInteraction scriptblock scope, separate InteractionEnabled setting (default true, no automatic wrapping), scoped notification label/mi ID/INTERACTION callback, nested scope coalescing in the same runspace, and mocked contract tests. Native input/output/error behavior and existing MTA transport/focus logic retained. Scope monitors the operation, not a confirmed prompt; can notify during noninteractive work. Only use for expected interactive operations. Windows source and runtime tests pending. Main and published tag unchanged; no hosted CI.

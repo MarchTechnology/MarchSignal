@@ -11,7 +11,7 @@ foreach ($file in Get-ChildItem -LiteralPath $root -Recurse -Filter '*.ps1' -Fil
     }
 }
 $config = Get-Content -LiteralPath (Join-Path $root 'config.default.json') -Raw | ConvertFrom-Json
-if ($config.MinimumSeconds -ne 5 -or $config.ReminderSeconds -ne 60 -or $config.ShowCommandLine -or $config.ShowGitQuestion) { throw 'Unexpected default config.' }
+if ($config.MinimumSeconds -ne 5 -or $config.ReminderSeconds -ne 60 -or $config.ShowCommandLine -or $config.ShowGitQuestion -or $config.InteractionEnabled -ne $true) { throw 'Unexpected default config.' }
 Add-Type -Path (Join-Path $root 'NativeCallback103.cs') -ErrorAction Stop
 if (-not [MarchSignal.DirectToast103].GetMethod('Handle')) { throw 'Native callback unavailable.' }
 Write-Host 'PASS: PowerShell parser, default configuration, and callback compilation.'
@@ -53,7 +53,24 @@ try { Show-MarchSignalToast @common -Action -ReadHost } catch {
     $rejected = $true
 }
 if (-not $rejected) { throw 'Invalid Read-Host monitor ID was accepted.' }
-Write-Host 'PASS: Completion, Git action and Read-Host payload contracts (mocked).'
+$common.Id = 'mi-0123456789abc'
+Show-MarchSignalToast @common -Action -Interaction
+if ($script:CapturedToast.Launch -cne "marchsignal-direct:interaction/$token/$($common.Id)" -or $script:CapturedToast.Duration -ne 'Long') { throw 'Scoped interaction payload mismatch.' }
+foreach ($case in @(
+    @{ Id='mi-0123456789abc'; Action=$false; ReadHost=$false },
+    @{ Id='mr-0123456789abc'; Action=$true; ReadHost=$false },
+    @{ Id='mi-0123456789abc'; Action=$true; ReadHost=$true }
+)) {
+    $common.Id = $case.Id
+    $rejected = $false
+    try { Show-MarchSignalToast @common -Interaction -Action:$case.Action -ReadHost:$case.ReadHost }
+    catch {
+        if ($_.Exception.Message -ne 'Invalid scoped interaction notification.') { throw }
+        $rejected = $true
+    }
+    if (-not $rejected) { throw 'Invalid scoped interaction payload accepted.' }
+}
+Write-Host 'PASS: Completion, Git action, Read-Host and scoped interaction payload contracts (mocked).'
 
 # Test the native registrar with a fake manager in this disposable test process.
 # This tests COM apartment placement and idempotence, not Windows toast delivery.
@@ -174,4 +191,37 @@ try {
     Write-Host 'PASS: In-flight timeout and exact late cleanup (fake WinRT types).'
 } finally {
     if (Test-Path -LiteralPath $testDirectory) { Remove-Item -LiteralPath $testDirectory -Recurse -Force }
+}
+
+# Scope contract tests: no installed profile or real monitor is used.
+. (Join-Path $root 'ReadHost.ps1')
+$script:ScopeStarts = 0
+$script:ScopeStops = 0
+$script:ScopeDisabled = $false
+function global:Start-MarchSignalReadHostMonitor {
+    param($Kind)
+    if ($Kind -ne 'Interaction') { throw 'Unexpected scope kind.' }
+    if ($script:ScopeDisabled) { return }
+    $script:ScopeStarts++
+    return @{ Id='mi-0123456789abc' }
+}
+function global:Stop-MarchSignalReadHostMonitor {
+    param($Monitor)
+    if ($null -ne $Monitor) { $script:ScopeStops++ }
+}
+$global:MarchSignalScopedMonitorActive = $false
+try {
+    $result = @(Invoke-MarchSignalInteraction { 'first'; Invoke-MarchSignalInteraction { 'second' }; 'third' })
+    if (($result -join ',') -cne 'first,second,third' -or $script:ScopeStarts -ne 1 -or $script:ScopeStops -ne 1 -or $global:MarchSignalScopedMonitorActive) { throw 'Nested scope/output contract failed.' }
+    $caught = $false
+    try { Invoke-MarchSignalInteraction { throw 'Synthetic scope error.' } } catch {
+        if ($_.Exception.Message -cne 'Synthetic scope error.') { throw }
+        $caught = $true
+    }
+    if (-not $caught -or $script:ScopeStarts -ne 2 -or $script:ScopeStops -ne 2 -or $global:MarchSignalScopedMonitorActive) { throw 'Scope error propagation/cleanup failed.' }
+    $script:ScopeDisabled = $true
+    if ((Invoke-MarchSignalInteraction { 'disabled output' }) -cne 'disabled output' -or $script:ScopeStarts -ne 2 -or $script:ScopeStops -ne 2) { throw 'Disabled scope changed operation.' }
+    Write-Host 'PASS: Explicit scope output, nesting, error cleanup and disabled passthrough (mocked).'
+} finally {
+    Remove-Variable MarchSignalScopedMonitorActive -Scope Global -ErrorAction Ignore
 }

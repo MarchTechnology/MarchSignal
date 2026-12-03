@@ -185,7 +185,7 @@ namespace MarchSignal {
         }
 
         static void ValidateToastId(string id) {
-            if (String.IsNullOrEmpty(id) || !Regex.IsMatch(id, @"\Am[acfrt]-[0-9a-f]{13}\z"))
+            if (String.IsNullOrEmpty(id) || !Regex.IsMatch(id, @"\Am[acfirt]-[0-9a-f]{13}\z"))
                 throw new ArgumentException("Invalid MarchSignal toast ID.");
         }
 
@@ -330,11 +330,15 @@ namespace MarchSignal {
                 if (args == null) return;
                 string payload = args.GetType().GetProperty("Argument").GetValue(args) as string;
                 if (payload == null) return;
-                var match = Regex.Match(payload, @"\Amarchsignal-direct:(completion|action|readhost)/([0-9a-f]{32})(?:/(mr-[0-9a-f]{13}))?\z", RegexOptions.CultureInvariant);
+                var match = Regex.Match(payload, @"\Amarchsignal-direct:(completion|action|readhost|interaction)/([0-9a-f]{32})(?:/(m[ri]-[0-9a-f]{13}))?\z", RegexOptions.CultureInvariant);
                 if (!match.Success) return;
                 kind = match.Groups[1].Value.ToUpperInvariant();
-                if ((kind == "READHOST") != match.Groups[3].Success) return;
-                if (match.Groups[3].Success) monitor = match.Groups[3].Value;
+                bool scoped = kind == "INTERACTION";
+                if (((kind == "READHOST") || scoped) != match.Groups[3].Success) return;
+                if (match.Groups[3].Success) {
+                    monitor = match.Groups[3].Value;
+                    if (!monitor.StartsWith(scoped ? "mi-" : "mr-", StringComparison.Ordinal)) return;
+                }
                 string token = match.Groups[2].Value;
                 string recordPath = Path.Combine(directory, "sessions", token + ".json");
                 using (var json = JsonDocument.Parse(File.ReadAllText(recordPath))) {

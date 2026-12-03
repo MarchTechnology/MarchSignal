@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory)][string]$Token,
     [Parameter(Mandatory)][Threading.ManualResetEventSlim]$StopSignal,
-    [Parameter(Mandatory)][string]$Id
+    [Parameter(Mandatory)][string]$Id,
+    [ValidateSet('ReadHost','Interaction')][string]$Kind = 'ReadHost'
 )
 $ErrorActionPreference = 'Stop'
 $sent = $false
@@ -22,13 +23,14 @@ function Write-Trace([string]$Event,[string]$Detail = '') {
     } catch {}
 }
 try {
-    if ($Token -cnotmatch '^[0-9a-f]{32}$' -or $Id -cnotmatch '^mr-[0-9a-f]{13}$') { return }
+    $idPattern = if ($Kind -eq 'Interaction') { '^mi-[0-9a-f]{13}$' } else { '^mr-[0-9a-f]{13}$' }
+    if ($Token -cnotmatch '^[0-9a-f]{32}$' -or $Id -cnotmatch $idPattern) { return }
     Write-Trace 'STARTED'
     if ($StopSignal.IsSet) { return }
     . "$PSScriptRoot\ConsoleWindow.ps1"
     . "$PSScriptRoot\Interaction.ps1"
     $c = Get-MarchSignalConfig
-    if (-not $c.Enabled -or -not $c.ReadHostEnabled) { Write-Trace 'DISABLED'; return }
+    if (-not $c.Enabled -or ($Kind -eq 'ReadHost' -and -not $c.ReadHostEnabled) -or ($Kind -eq 'Interaction' -and -not $c.InteractionEnabled)) { Write-Trace 'DISABLED'; return }
     $stage = 'IMPORT'
     # Runspace-local commands; the native callback registration is process-wide.
     Import-Module BurntToast -MinimumVersion 1.1.0 -ErrorAction Stop
@@ -51,7 +53,11 @@ try {
             $stage = 'SEND'
             $sequence++
             Write-Trace 'SEND_REQUEST' "SEQ=$sequence"
-            Show-MarchSignalToast -Token $Token -Title 'ACTION REQUIRED - PowerShell' -Message 'Read-Host is waiting for your input.' -Detail 'Click to return to PowerShell' -Id $Id -Action -ReadHost -StopSignal $StopSignal
+            if ($Kind -eq 'Interaction') {
+                Show-MarchSignalToast -Token $Token -Title 'INTERACTION - PowerShell' -Message 'A monitored operation may need your attention.' -Detail 'Click to return to PowerShell' -Id $Id -Action -Interaction -StopSignal $StopSignal
+            } else {
+                Show-MarchSignalToast -Token $Token -Title 'ACTION REQUIRED - PowerShell' -Message 'Read-Host is waiting for your input.' -Detail 'Click to return to PowerShell' -Id $Id -Action -ReadHost -StopSignal $StopSignal
+            }
             $sent = $true
             Write-Trace 'SENT' "SEQ=$sequence"
             $next = if ($c.ReminderSeconds -gt 0) { [datetime]::UtcNow.AddSeconds($c.ReminderSeconds) } else { [datetime]::MaxValue }

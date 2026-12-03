@@ -90,12 +90,13 @@ function global:MarchSignal {
     switch ($Command.ToLowerInvariant()) {
         'help' {
             @'
-MarchSignal 1.1.0 - PowerShell notifications
+MarchSignal 1.2.0-rc.1 - PowerShell notifications
   MarchSignal status
   MarchSignal enable | disable
   MarchSignal edit | reload
   MarchSignal update
   MarchSignal test success | failed | action | focus
+  Invoke-MarchSignalInteraction { <operation> }
   MarchSignal -h
 Use test action to simulate the Git retry hook without deleting anything.
 Use test focus to send a clickable notification after 5 seconds.
@@ -103,7 +104,7 @@ Use test focus to send a clickable notification after 5 seconds.
         }
         'status' {
             [pscustomobject]@{
-                Version = '1.1.0'
+                Version = '1.2.0-rc.1'
                 ConfigPath = $path
                 Enabled = $global:MarchSignalConfig.Enabled
                 MinimumSeconds = $global:MarchSignalConfig.MinimumSeconds
@@ -112,6 +113,7 @@ Use test focus to send a clickable notification after 5 seconds.
                 GitHook = $env:GIT_ASK_YESNO
                 ReadHostEnabled = $global:MarchSignalConfig.ReadHostEnabled
                 ReadHostHookActive = (Test-MarchSignalReadHostHook)
+                InteractionEnabled = $global:MarchSignalConfig.InteractionEnabled
                 ReminderSeconds = $global:MarchSignalConfig.ReminderSeconds
                 ShowCommandLine = $global:MarchSignalConfig.ShowCommandLine
                 ShowGitQuestion = $global:MarchSignalConfig.ShowGitQuestion
