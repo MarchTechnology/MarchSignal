@@ -143,3 +143,5 @@
 - D074: close C2-B 18/18 using final identity and exact callback correlation (31ms, DESKTOP_SHELL). Proceed with fixed direct-vs-runpy script compatibility at ordinary site startup; report execution metadata differences separately, do not assert transparent or automatic integration. No runtime modifications or global Python hooks.
 
 - D075: accept D2-D1 18/18, 12/12 selected parity pairs with 12 metadata differences. Reject transparent runpy replacement; test explicit import and direct invocation with instance-level input/getpass delegation, bounded metadata-only trace and existing consumer. No global hooks, production installation or arbitrary-script claims.
+
+- D076: accept D2-D2-A 27/27 including nine contract tests and three native direct cooperative cases. Stage explicit module and native PowerShell launcher with child-only context; do not integrate installer/profile until staged acceptance. No transparent automatic Python interception, no global hooks, trusted cooperative applications only; preserve native exit and no retry.
