@@ -295,6 +295,11 @@ namespace MarchSignal.Diagnostics {
     if ($policy -match '(?im)^\s*[^#\r\n]*marchsignal-local-build-probe[^:\r\n]*:\s*true\s*(?:#.*)?$') {
         throw 'Unexpected fixture build approval.'
     }
+    $explicitDenial = $policy -match ('(?m)(?:^|[,{])\s*' + [regex]::Escape('marchsignal-local-build-probe@file:../fixture.tgz') + ':\s*false\s*(?=[,}]|$)')
+    if (-not $interactive.TimedOut -and $interactive.ExitCode -eq 0 -and -not $explicitDenial) {
+        throw 'Expected explicit denial of the synthetic fixture build.'
+    }
+    [pscustomobject]@{ ExplicitSyntheticDenial=$explicitDenial } | ConvertTo-Json
     if ((Get-FileHash -LiteralPath $sourceNative).Hash -cne $nativeHash -or
         (Get-FileHash -LiteralPath (Join-Path $source 'package.json')).Hash -cne $manifestHash) { throw 'Original native runtime changed.' }
     $after = MarchSignal status
