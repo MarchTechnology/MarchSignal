@@ -6,6 +6,8 @@ try {
     . "$PSScriptRoot\ReadHost.ps1"
     . "$PSScriptRoot\NpmIntegration.ps1"
     . "$PSScriptRoot\NpmLauncher.ps1"
+    . "$PSScriptRoot\NpxRouting.ps1"
+    . "$PSScriptRoot\NpxIntegration.ps1"
     $mnWindow = [MarchSignal.NativeWindowV1]::GetConsoleWindow()
     if ($mnWindow -eq [IntPtr]::Zero -or -not [MarchSignal.NativeWindowV1]::IsWindowVisible($mnWindow)) {
         return # Deliberately do not guess the HWND for pseudoconsole hosts.
@@ -92,7 +94,7 @@ function global:MarchSignal {
     switch ($Command.ToLowerInvariant()) {
         'help' {
             @'
-MarchSignal 1.3.0-rc.2 - PowerShell notifications
+MarchSignal 1.3.0-rc.3 - PowerShell notifications
   MarchSignal status
   MarchSignal enable | disable
   MarchSignal edit | reload
@@ -107,7 +109,7 @@ Use test focus to send a clickable notification after 5 seconds.
         }
         'status' {
             [pscustomobject]@{
-                Version = '1.3.0-rc.2'
+                Version = '1.3.0-rc.3'
                 ConfigPath = $path
                 Enabled = $global:MarchSignalConfig.Enabled
                 MinimumSeconds = $global:MarchSignalConfig.MinimumSeconds
@@ -120,6 +122,8 @@ Use test focus to send a clickable notification after 5 seconds.
                 NpmAdapterAvailable = [bool](Get-Command Invoke-MarchSignalNpm -CommandType Function -ErrorAction Ignore)
                 NpmLauncherResolverAvailable = [bool](Get-Command Resolve-MarchSignalCooperativeLaunch -CommandType Function -ErrorAction Ignore)
                 NpmProfileCooperative = [bool]((Get-Command npm -CommandType Function -ErrorAction Ignore).Definition -like '*# >>> MarchSignal cooperative npm >>>*')
+                NpxLookupEnabled = $global:MarchSignalConfig.NpxLookupEnabled
+                NpxLookup = Get-MarchSignalNpxHookStatus
                 ReminderSeconds = $global:MarchSignalConfig.ReminderSeconds
                 ShowCommandLine = $global:MarchSignalConfig.ShowCommandLine
                 ShowGitQuestion = $global:MarchSignalConfig.ShowGitQuestion
@@ -140,12 +144,14 @@ Use test focus to send a clickable notification after 5 seconds.
             Move-Item -LiteralPath $temp -Destination $path -Force -ErrorAction Stop
             $global:MarchSignalConfig = $c
             Update-MarchSignalGitHook
+            Update-MarchSignalNpxHook
             Write-Host "MarchSignal $Command`: OK"
         }
         'edit' { notepad.exe $path }
         'reload' {
             $global:MarchSignalConfig = Get-MarchSignalConfig
             Update-MarchSignalGitHook
+            Update-MarchSignalNpxHook
             Write-Host 'MarchSignal configuration reloaded.'
         }
         'update' {
@@ -226,3 +232,4 @@ else {
 }
 
 Initialize-MarchSignalReadHostHook
+Update-MarchSignalNpxHook
