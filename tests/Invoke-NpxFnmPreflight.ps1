@@ -40,6 +40,7 @@ function Get-VersionSample([string]$Stage,[string]$Expected) {
     $native=@(& $selected.Path --version)
     $nativeExit=$LASTEXITCODE
     $before=$registration.State.Redirects
+    $rejectedBefore=$registration.State.RejectedRuntimeIdentity
     $actual=@(npx --version)
     $actualExit=$LASTEXITCODE
     [pscustomobject]@{
@@ -48,6 +49,7 @@ function Get-VersionSample([string]$Stage,[string]$Expected) {
         ShimHash=(Get-FileHash -LiteralPath $selected.Path -Algorithm SHA256).Hash
         NativeOutput=$native;ActualOutput=$actual;NativeExit=$nativeExit;ActualExit=$actualExit
         Redirects=($registration.State.Redirects-$before)
+        RuntimeIdentityRejections=($registration.State.RejectedRuntimeIdentity-$rejectedBefore)
         SameOutput=($nativeExit -eq $actualExit -and ($native -join [Environment]::NewLine) -ceq ($actual -join [Environment]::NewLine))
     }
 }
@@ -91,7 +93,7 @@ try {
     New-MarchSignalNpxRuntimeCandidate -ShimPath $original.Path -Destination $candidatePath
     $candidate=Get-Command -Name $candidatePath -CommandType ExternalScript -ErrorAction Stop
     $baseline=Get-FallbackSample Baseline
-    $registration=Start-MarchSignalNpxLookupCandidate -Original $original -Candidate $candidate
+    $registration=Start-MarchSignalNpxLookupCandidate -Original $original -Candidate $candidate -RequireRuntimeIdentity
     $start=Get-VersionSample Supported $ExpectedVersion
     $active=Get-FallbackSample Active
     $null=Select-TestNode $AlternateVersion
@@ -114,9 +116,13 @@ try {
         ParentUnchanged=((& $parentNode --version) -ceq $parentVersion -and
             (Get-FileHash -LiteralPath (Join-Path $parentRoot 'npx.ps1') -Algorithm SHA256).Hash -ceq $parentHash)
     } | ConvertTo-Json -Depth 8
-    # AlternateBypass is diagnostic, not a success claim for current helper.
+    # Alternate bypass is now a required gate, even when native output matches.
     if (-not $parity -or -not $start.SameOutput -or -not $alternate.SameOutput -or -not $returned.SameOutput -or
-        $start.Redirects -ne 1 -or $returned.Redirects -ne 1 -or -not $removed) { throw 'Fallback or supported routing contract differs.' }
+        $start.Redirects -ne 1 -or $alternate.Redirects -ne 0 -or $returned.Redirects -ne 1 -or
+        $start.RuntimeIdentityRejections -ne 0 -or $alternate.RuntimeIdentityRejections -ne 1 -or
+        $returned.RuntimeIdentityRejections -ne 0 -or -not $removed -or $null -ne $lookup.PostCommandLookupAction) {
+        throw 'Fallback or runtime identity routing contract differs.'
+    }
 } finally {
     if ($null -ne $registration) {$null=Stop-MarchSignalNpxLookupCandidate -Registration $registration}
     $env:PATH=$oldPath
