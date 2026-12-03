@@ -3,6 +3,7 @@ if (-not $IsWindows -or $Host.Name -ne 'ConsoleHost') { return }
 try {
     . "$PSScriptRoot\ConsoleWindow.ps1"
     . "$PSScriptRoot\Interaction.ps1"
+    . "$PSScriptRoot\ReadHost.ps1"
     $mnWindow = [MarchSignal.NativeWindowV1]::GetConsoleWindow()
     if ($mnWindow -eq [IntPtr]::Zero -or -not [MarchSignal.NativeWindowV1]::IsWindowVisible($mnWindow)) {
         return # Deliberately do not guess the HWND for pseudoconsole hosts.
@@ -89,7 +90,7 @@ function global:MarchSignal {
     switch ($Command.ToLowerInvariant()) {
         'help' {
             @'
-MarchSignal 1.0.2 - PowerShell notifications
+MarchSignal 1.1.0-rc.1 - PowerShell notifications
   MarchSignal status
   MarchSignal enable | disable
   MarchSignal edit | reload
@@ -102,13 +103,15 @@ Use test focus to send a clickable notification after 5 seconds.
         }
         'status' {
             [pscustomobject]@{
-                Version = '1.0.2'
+                Version = '1.1.0-rc.1'
                 ConfigPath = $path
                 Enabled = $global:MarchSignalConfig.Enabled
                 MinimumSeconds = $global:MarchSignalConfig.MinimumSeconds
                 GitEnabled = $global:MarchSignalConfig.GitEnabled
                 GitHookActive = ($env:GIT_ASK_YESNO -eq $global:MarchSignalGitHook)
                 GitHook = $env:GIT_ASK_YESNO
+                ReadHostEnabled = $global:MarchSignalConfig.ReadHostEnabled
+                ReadHostHookActive = (Test-MarchSignalReadHostHook)
                 ReminderSeconds = $global:MarchSignalConfig.ReminderSeconds
                 ShowCommandLine = $global:MarchSignalConfig.ShowCommandLine
                 ShowGitQuestion = $global:MarchSignalConfig.ShowGitQuestion
@@ -210,3 +213,5 @@ else {
         -Scope Global `
         -Force
 }
+
+Initialize-MarchSignalReadHostHook

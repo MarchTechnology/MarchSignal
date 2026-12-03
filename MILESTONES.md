@@ -9,3 +9,5 @@
 | M4 | npm/pnpm, SSH, Python and other CLI interaction | Planned; per-application detection, not universal |
 
 M1 acceptance: F11 cold start 5/5, F13 receiver failover, F14 completion, F15 single-session action, F16 all sessions blocked, plus migration and rollback. Old-name evidence does not prove the renamed package.
+
+Feature branch feat/read-host contains the experimental implementation. F17–F22 and regression remain pending. Keep main on the baseline until acceptance.

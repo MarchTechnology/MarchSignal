@@ -13,9 +13,9 @@ $begin = '# >>> MarchSignal managed loader >>>'
 $end = '# <<< MarchSignal managed loader <<<'
 $legacyBegin = '# >>> MarchNotify managed loader >>>'
 $legacyEnd = '# <<< MarchNotify managed loader <<<'
-$files = @('ConsoleWindow.ps1','Interaction.ps1','NativeCallback103.cs','GitAskYesNo.ps1','git-ask-yesno.sh','MarchSignal.ps1','config.default.json','Install.ps1','Update.ps1','README.md')
+$files = @('ConsoleWindow.ps1','Interaction.ps1','NativeCallback103.cs','GitAskYesNo.ps1','git-ask-yesno.sh','MarchSignal.ps1','config.default.json','Install.ps1','Update.ps1','README.md','ReadHost.ps1','ReadHostMonitor.ps1')
 $optional = @('ReadHost.ps1','ReadHostMonitor.ps1')
-$tracked = @($files + $optional + 'config.json' + 'source-repo.txt')
+$tracked = @($files + $optional + 'config.json' + 'source-repo.txt' | Select-Object -Unique)
 function Get-LoaderPattern([string]$Start,[string]$Finish) {
     '(?ms)^' + [regex]::Escape($Start) + '\r?\n.*?^' + [regex]::Escape($Finish) + '[ \t]*(?:\r?\n|$)'
 }

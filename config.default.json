@@ -4,5 +4,6 @@
   "GitEnabled": true,
   "ReminderSeconds": 60,
   "ShowCommandLine": false,
-  "ShowGitQuestion": false
+  "ShowGitQuestion": false,
+  "ReadHostEnabled": true
 }

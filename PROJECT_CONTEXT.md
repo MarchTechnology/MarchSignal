@@ -5,3 +5,5 @@ Product: MarchSignal (formerly MarchNotify). Repository: MarchTechnology/MarchSi
 Original evidence: stable installer smoke tests 3/3, all foreground activations verified, 17–31 ms; rc.2 direct .NET callback 5/5, including a Git retry while all sessions were blocked. rc.1 cold start 5/5. Prior URI handlers failed foreground activation; they are retired. PowerShell scriptblock event callbacks could be delayed while native commands blocked the runspace.
 
 Current phase: import source, migrate locally, verify renamed baseline, then test Read-Host feature branch. Keep unrelated profile customizations (MarchJson, FNM, Oh My Posh) intact. Use this document and milestones for cross-session context. Do not publish local profile contents, credentials or user logs.
+
+On feat/read-host: candidate 1.1.0-rc.1 adds the native Read-Host proxy and isolated lifetime monitor. No Windows runtime result for this candidate yet.

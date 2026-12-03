@@ -4,7 +4,7 @@ Windows PowerShell command completion and interaction notifications by MarchTech
 
 ## Status
 
-Version 1.0.2 imports the runtime-tested MarchNotify baseline with a new product identity. The renamed installation and migration must pass Windows acceptance tests before this repository revision is treated as a verified release. Read-Host is developed on a separate feature branch.
+Version 1.1.0-rc.1 is the experimental Read-Host branch based on the renamed 1.0.2 baseline. Validate the baseline first. This branch is not stable.
 
 ## Requirements
 
@@ -59,3 +59,7 @@ Rollback restores the saved profile, potentially including the original MarchNot
 Run `pwsh -NoProfile -File tests/Test-Source.ps1` and the manual tests in [docs/TESTING.md](docs/TESTING.md). No live desktop automation is claimed in CI.
 
 See [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) and [MILESTONES.md](MILESTONES.md).
+
+## Experimental Read-Host
+
+The proxy derives native cmdlet parameter metadata and delegates input to Microsoft.PowerShell.Utility\\Read-Host. An independent hidden monitor receives only a session token and a lifetime pipe. It detects loss of console focus, posts an action toast and repeats it using ReminderSeconds. Closing the pipe signals prompt completion/cancellation. No prompt text or answer is passed to the helper. Existing custom Read-Host commands are preserved. Set ReadHostEnabled to false in config.json and run MarchSignal reload to suppress the feature. Module-qualified Read-Host bypasses the proxy. Confirmation prompts and mandatory-parameter prompts are not included. Run F17–F22 in the test plan before merging.
