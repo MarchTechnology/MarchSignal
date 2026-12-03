@@ -6,7 +6,7 @@ Windows PowerShell command completion and interaction notifications by MarchTech
 
 Version 1.2.0 contains the locally accepted 1.2.0-rc.1 runtime: automatic Read-Host and Git retry notifications, completion notifications, and opt-in explicit interaction scopes. Final version installation and local smoke tests passed; the annotated [v1.2.0 tag](https://github.com/MarchTechnology/MarchSignal/tree/v1.2.0) identifies the accepted source. The annotated [v1.1.0 tag](https://github.com/MarchTechnology/MarchSignal/tree/v1.1.0) remains the prior stable baseline. Windows can still restrict foreground activation, and other hosts/configurations are not guaranteed.
 
-Candidate branch v1.3.0-rc.1 (not released): explicit cooperative `Invoke-MarchSignalNpm -NodeExe <absolute node.exe> -CliPath <absolute npm/npx CLI> -ArgumentList <array>` for exact tested npm exec/npx versions. Existing launchers are not replaced. Runtime and rollback acceptance pending. Stable remains v1.2.0.
+Candidate branch v1.3.0-rc.1 (not released): explicit cooperative `Invoke-MarchSignalNpm -NodeExe <absolute node.exe> -CliPath <absolute npm/npx CLI> -ArgumentList <array>` for exact tested npm exec/npx versions. Existing launchers are not replaced. Explicit adapter runtime acceptance 18/18 passed on the tested Windows environment; launcher wiring, rollback and shared foreground reliability gates remain open. Stable remains v1.2.0.
 
 ## Requirements
 
