@@ -37,3 +37,5 @@
 - D021: per-child diagnostic must preserve Windows path strings across dotenv serialization. Use single-quoted values with explicit delimiter rejection; add actual writer round-trip tests and fixed guard status codes, retain native fail-open behavior. No broadening of eligibility guards.
 
 - D022: accept the isolated fixture context/lifecycle result separately from foreground activation. Preserve focus retry guards and stable runtime; compare previously accepted launcher and ordinary Read-Host against isolated launcher under matched conditions before deciding whether changes are justified. Do not count a harness Pass as foreground success or claim a causal link to isolation.
+
+- D023: proceed with per-child integration design independently of shared foreground reliability. Record isolated retest success and all historical failures; no safety guard relaxation. Use bounded read-only window metadata diagnostic, and retain shared focus verification as a release gate. No automatic replacement of custom launchers or global preload.
