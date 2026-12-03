@@ -1,4 +1,4 @@
-# M3 feasibility and explicit-scope prototype only. Run with & in an ordinary installed MarchSignal 1.1.0 console.
+# M3 feasibility and explicit-scope prototype only. Run with & in an ordinary installed MarchSignal console.
 # No installation, profile mutation, automatic answers, host replacement or input logging.
 [CmdletBinding()]
 param(
@@ -11,12 +11,13 @@ if (-not $IsWindows -or $Host.Name -ne 'ConsoleHost' -or [Console]::IsInputRedir
     throw 'Run this probe in an interactive Windows PowerShell 7 ConsoleHost.'
 }
 if (-not (Get-Command MarchSignal -ErrorAction Ignore)) {
-    throw 'MarchSignal 1.1.0 must already be installed and loaded.'
+    throw 'MarchSignal must already be installed and loaded.'
 }
 $status = MarchSignal status
-if ($status.Version -ne '1.1.0' -or -not $status.Enabled -or -not $status.ReadHostEnabled -or -not $status.ReadHostHookActive) {
-    throw 'Expected active MarchSignal 1.1.0 with Read-Host enabled.'
+if ($status.Version -notin '1.1.0','1.2.0-rc.1' -or -not $status.Enabled -or -not $status.ReadHostEnabled -or -not $status.ReadHostHookActive) {
+    throw 'Expected active MarchSignal 1.1.0 or 1.2.0-rc.1 with Read-Host enabled.'
 }
+if ($status.Version -eq '1.2.0-rc.1' -and -not $status.InteractionEnabled) { throw 'Enable InteractionEnabled for the candidate probe.' }
 $PSDefaultParameterValues = @{}
 $log = Join-Path (Join-Path $env:LOCALAPPDATA 'MarchSignal') 'readhost-monitor.log'
 function Get-ProbeMonitorCount {
@@ -32,6 +33,10 @@ function Invoke-ProbeMandatory {
 }
 function Invoke-ProbeScoped {
     param([scriptblock]$Operation)
+    if ($status.Version -eq '1.2.0-rc.1') {
+        Invoke-MarchSignalInteraction -ScriptBlock $Operation
+        return
+    }
     # Explicit caller-declared scope, not automatic detection.
     # Keep the current native input APIs and existing stable monitor untouched.
     $probeMonitor = $null
