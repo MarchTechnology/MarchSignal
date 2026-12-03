@@ -35,7 +35,7 @@ function Resolve-MarchSignalCooperativeLaunch { param($Launcher,$ShimPath,$Argum
 function Invoke-MarchSignalNpm { param($NodeExe,$CliPath,$ArgumentList) $global:LASTEXITCODE=5; 'adapter' }
 $global:MarchJsonNpmScripts = @('synthetic-json')
 $script:plans=0
-Set-Item -LiteralPath Function:npm -Value (New-MarchSignalNpmProfileCandidate -Original $original)
+Set-Item -LiteralPath Function:global:npm -Value (New-MarchSignalNpmProfileCandidate -Original $original)
 # Capture after a simple command without altering invocation shape: use a
 # mock guard for dispatch tests; AST guard is tested separately above.
 function Test-MarchSignalNpmInvocation { return $true }
@@ -46,3 +46,29 @@ if ($result -cne 'native' -or $global:LASTEXITCODE -ne 7 -or $script:plans -ne 0
 $result = npm exec fixture
 if ($result -cne 'adapter' -or $global:LASTEXITCODE -ne 5 -or $script:plans -ne 1) { throw 'Adapter dispatch failed.' }
 Write-Host 'PASS: Invocation shape, cooperative insertion, MarchJson precedence and native passthrough (mocked).'
+
+# Actual scope regression, using the same runner as the live fixture.
+# All definitions are confined to the disposable test process.
+function global:npm { 'original-function'; $global:LASTEXITCODE=9 }
+$originalHash = Get-NpmProfileBodyHash -Body (Get-Command npm -CommandType Function).ScriptBlock
+$scoped = New-MarchSignalNpmScopedInvocation -Candidate (New-MarchSignalNpmProfileCandidate -Original $original)
+# Keep invocation guard mocked as above; verify that the candidate is used
+# and that the visible npm after runner exit is still the original.
+$result = & $scoped -NativeArgs @('exec','fixture')
+if ($result -cne 'adapter' -or $global:LASTEXITCODE -ne 5) { throw 'Scoped adapter dispatch failed.' }
+if ((Get-NpmProfileBodyHash -Body (Get-Command npm -CommandType Function).ScriptBlock) -cne $originalHash) { throw 'Scoped invocation changed original function.' }
+$result = & $scoped -NativeArgs @('--version')
+if ($result -cne 'native' -or $global:LASTEXITCODE -ne 7) { throw 'Scoped native dispatch failed.' }
+$result = & $scoped -NativeArgs @('run','synthetic-json')
+if ($result -cne 'json' -or $global:LASTEXITCODE -ne 3) { throw 'Scoped MarchJson dispatch failed.' }
+$throwing = New-MarchSignalNpmScopedInvocation -Candidate { throw 'Synthetic candidate failure.' }
+$caught = $false
+try { & $throwing -NativeArgs @('exec','fixture') }
+catch {
+    if ($_.Exception.Message -cne 'Synthetic candidate failure.') { throw }
+    $caught = $true
+}
+if (-not $caught -or (Get-NpmProfileBodyHash -Body (Get-Command npm -CommandType Function).ScriptBlock) -cne $originalHash) { throw 'Scoped exception cleanup failed.' }
+$result = npm --version
+if ($result -cne 'original-function' -or $global:LASTEXITCODE -ne 9) { throw 'Original function not callable after scope exit.' }
+Write-Host 'PASS: Child-scope candidate, original function identity and exception cleanup (mocked).'

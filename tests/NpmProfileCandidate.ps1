@@ -52,3 +52,13 @@ if ($args.Count -gt 0 -and $args[0] -ceq 'exec' -and
     $candidate = [scriptblock]::Create($text.Insert($index,$insertion))
     return $candidate
 }
+
+# Use a lexical function declaration in an invoked child scriptblock. Do not
+# Set-Item/Remove-Item on the Function provider or dot-source this scriptblock.
+function New-MarchSignalNpmScopedInvocation {
+    param([scriptblock]$Candidate)
+    $source = 'param([AllowEmptyCollection()][string[]]$NativeArgs)' + [Environment]::NewLine +
+        'function local:npm {' + [Environment]::NewLine + $Candidate.ToString() +
+        [Environment]::NewLine + '}' + [Environment]::NewLine + 'npm @NativeArgs'
+    return [scriptblock]::Create($source)
+}

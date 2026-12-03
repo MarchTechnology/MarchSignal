@@ -55,3 +55,5 @@
 - D030: fix missing cooperative probe parameter delimiter and avoid automatic Error variable collision in source parser diagnostics; report full path, line and column. Retain source validation as a blocking gate before live fixture execution.
 
 - D031: accept C2-C2 8/8; test temporary local copy of exact audited npm profile function before persistent opt-in wiring. Preserve MarchJson precedence and original native route, require conservative invocation shape, verify original function unchanged. Defer npx automatic wiring until argument semantics supported.
+
+- D032: temporary profile candidate routes correctly, but verification in same Function provider scope failed. Use lexical child-scope declaration and natural unwind, then verify original hash/options and preserve exit; regression test normal/exception paths. No claim of acceptance until full probe passes.

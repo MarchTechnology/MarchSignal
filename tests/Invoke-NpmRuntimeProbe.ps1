@@ -84,22 +84,27 @@ console.log('PASS: Package child has no diagnostic context.');
     $start = [DateTimeOffset]::UtcNow
     $global:LASTEXITCODE = -9999
     if ($ActualNpm) {
-        $original = (Get-Command npm -CommandType Function -ErrorAction Stop).ScriptBlock
+        $originalCommand = Get-Command npm -CommandType Function -ErrorAction Stop
+        if ($originalCommand.Options -band [Management.Automation.ScopedItemOptions]::AllScope) {
+            throw 'AllScope npm function is unsupported by the temporary candidate.'
+        }
+        $original = $originalCommand.ScriptBlock
         $candidate = New-MarchSignalNpmProfileCandidate -Original $original
         $originalHash = Get-NpmProfileBodyHash -Body $original
         if ($originalHash -cne 'DB198D0265BE240FE38923817FBEA660583DDD821668A81DC45B4EF86009E6FD') { throw 'Unexpected original npm function.' }
+        $runner = New-MarchSignalNpmScopedInvocation -Candidate $candidate
         try {
-            # Temporary local function shadows the global only in this test
-            # script. No persistent or global function writes.
-            Set-Item -LiteralPath Function:local:npm -Value $candidate -ErrorAction Stop
-            npm @nativeArgs
-            $actualExit = $global:LASTEXITCODE
+            # Scope exits naturally, even on error. Never dot-source the runner.
+            & $runner -NativeArgs $nativeArgs
         } finally {
-            Remove-Item -LiteralPath Function:local:npm -ErrorAction Stop
-            if ((Get-NpmProfileBodyHash -Body (Get-Command npm -CommandType Function -ErrorAction Stop).ScriptBlock) -cne $originalHash) {
-                throw 'Original npm function verification failed.'
-            }
-            if (Test-Path Variable:actualExit) { $global:LASTEXITCODE = $actualExit }
+            $actualExit = $global:LASTEXITCODE
+            try {
+                $afterCommand = Get-Command npm -CommandType Function -ErrorAction Stop
+                $afterHash = Get-NpmProfileBodyHash -Body $afterCommand.ScriptBlock
+                if ($afterHash -cne $originalHash -or $afterCommand.Options -ne $originalCommand.Options) {
+                    throw "Original npm function verification failed. Expected hash=$originalHash; observed hash=$afterHash."
+                }
+            } finally { $global:LASTEXITCODE = $actualExit }
         }
         Write-Host 'PASS: Original npm function unchanged after temporary candidate invocation.'
     } elseif ($Cooperative) {
