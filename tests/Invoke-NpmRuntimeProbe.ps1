@@ -4,6 +4,7 @@ param(
     [Parameter(Mandatory)][ValidateSet('npm','npx')][string]$Launcher,
     [Parameter(Mandatory)][ValidateSet('Decline','Accept','No','Yes','Passthrough')][string]$Case,
     [switch]$Cooperative
+)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 if ((MarchSignal status).Version -ne '1.3.0-rc.1') { throw 'Expected installed 1.3.0-rc.1.' }

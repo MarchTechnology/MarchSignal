@@ -4,8 +4,8 @@ foreach ($file in Get-ChildItem -LiteralPath $root -Recurse -Filter '*.ps1' -Fil
     $tokens = $null; $errors = $null
     $null = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName,[ref]$tokens,[ref]$errors)
     if ($errors.Count) {
-        $details = foreach ($error in $errors) {
-            '{0}:{1}:{2}: {3}' -f $file.Name,$error.Extent.StartLineNumber,$error.Extent.StartColumnNumber,$error.Message
+        $details = foreach ($parseError in $errors) {
+            '{0}:{1}:{2}: {3}' -f $file.FullName,$parseError.Extent.StartLineNumber,$parseError.Extent.StartColumnNumber,$parseError.Message
         }
         throw ($details -join [Environment]::NewLine)
     }

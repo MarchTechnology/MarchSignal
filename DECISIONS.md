@@ -51,3 +51,5 @@
 - D028: avoid assigning to PowerShell automatic Matches variable in launcher audit; require Boolean JSON contract on actual audit output before launcher integration. Diagnostic-only fix.
 
 - D029: accept active shim audit. Source-only conservative launch-plan resolver before any profile integration, recheck prefix/version per invocation and retain original launcher for unsupported cases. Never shadow npx.ps1 without preserving its original invocation and pipeline semantics. No vendor modifications or persistent preload.
+
+- D030: fix missing cooperative probe parameter delimiter and avoid automatic Error variable collision in source parser diagnostics; report full path, line and column. Retain source validation as a blocking gate before live fixture execution.
