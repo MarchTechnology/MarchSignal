@@ -70,11 +70,7 @@ try {
     $nativeArgs = @($flags) + $choice + @("--package=$tar",'--call=echo MARCHSIGNAL_FIXTURE_EXECUTED')
     if ($childOnly) {
         $nativeArgs = @($flags) + $choice + @("--package=$tar",'--call=node child-check.cjs')
-        $contextLines = foreach ($key in $values.Keys) {
-            if ($values[$key] -match '["\r\n]') { throw 'Unsupported diagnostic context path.' }
-            $key + '="' + $values[$key] + '"'
-        }
-        [IO.File]::WriteAllLines($contextFile,[string[]]$contextLines)
+        Write-NpmProbeContextFile -Path $contextFile -Values $values
         [IO.File]::WriteAllText((Join-Path $project 'child-check.cjs'), @'
 const fs = require('node:fs');
 if (Object.keys(process.env).some(k => /^MARCHSIGNAL_PROBE_/i.test(k)) ||

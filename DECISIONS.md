@@ -33,3 +33,5 @@
 - D019: require presence-aware environment snapshot/restore and explicit absent-name removal. Failed diagnostic cleanup blocks launcher acceptance; do not bypass preconditions or interpret blocked cases as launcher failures. No persistent preload.
 
 - D020: accept actual launcher retest 13/13. Test per-child diagnostic context through Node CLI flags rather than process-wide environment mutation. No automatic replacement of custom launcher functions. Require proof of descendant isolation and supported native behavior before production integration.
+
+- D021: per-child diagnostic must preserve Windows path strings across dotenv serialization. Use single-quoted values with explicit delimiter rejection; add actual writer round-trip tests and fixed guard status codes, retain native fail-open behavior. No broadening of eligibility guards.

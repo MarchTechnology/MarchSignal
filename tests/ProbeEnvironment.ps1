@@ -36,3 +36,22 @@ function Test-ProbeEnvironmentSnapshot {
     }
     return $true
 }
+
+# Node v24 dotenv expands literal backslash-n in double-quoted values.
+# Single quotes preserve Windows paths verbatim; reject unsupported delimiters.
+function Write-NpmProbeContextFile {
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][hashtable]$Values
+    )
+    $lines = foreach ($key in $Values.Keys) {
+        if ($key -cnotmatch '^MARCHSIGNAL_PROBE_[A-Z_]+$' -or
+            $Values[$key] -isnot [string] -or
+            [string]::IsNullOrEmpty($Values[$key]) -or
+            $Values[$key] -match "['\x00\r\n]") {
+            throw 'Unsupported diagnostic context field.'
+        }
+        "$key='$($Values[$key])'"
+    }
+    [IO.File]::WriteAllLines($Path,[string[]]$lines,[Text.UTF8Encoding]::new($false))
+}
