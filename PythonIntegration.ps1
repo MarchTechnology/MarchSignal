@@ -101,6 +101,7 @@ function Invoke-MarchSignalPython {
                     # Snapshot only the validated metadata contract, never arbitrary trace fields.
                     if ([IO.File]::Exists($trace) -and ([IO.FileInfo]::new($trace)).Length -le 16384) {
                         try {
+                            . (Join-Path $global:MarchSignalRoot 'NpmTraceState.ps1')
                             $state = Get-MarchSignalNpmTraceState -Snapshot ([IO.File]::ReadAllText($trace))
                             $traceRecords = @($state.Lines | ForEach-Object { ConvertFrom-Json -InputObject $_ -DateKind String })
                         } catch {}
