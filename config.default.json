@@ -6,5 +6,6 @@
   "ShowCommandLine": false,
   "ShowGitQuestion": false,
   "ReadHostEnabled": true,
-  "InteractionEnabled": true
+  "InteractionEnabled": true,
+  "NpxLookupEnabled": false
 }
