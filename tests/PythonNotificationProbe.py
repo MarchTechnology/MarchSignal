@@ -16,7 +16,7 @@ TOKEN = "marchsignal-test"
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("trace", type=Path)
-    parser.add_argument("case", choices=("Control", "Input", "Getpass", "Eof", "Terminate"))
+    parser.add_argument("case", choices=("Control", "Input", "Getpass", "Eof", "Terminate", "Interrupt"))
     args = parser.parse_args()
     if not (sys.flags.isolated and sys.flags.no_site and sys.flags.dont_write_bytecode):
         raise RuntimeError("Require isolated diagnostic startup")
@@ -56,6 +56,8 @@ def main():
 
     if args.case == "Eof":
         print("EOF case: switch to Notepad, click INTERACTION, then press Ctrl+Z followed by Enter on an empty line.", flush=True)
+    elif args.case == "Interrupt":
+        print("Interrupt case: switch to Notepad, click INTERACTION, then press Ctrl+C once on the empty prompt.", flush=True)
     elif args.case == "Terminate":
         print("Termination case: switch to Notepad when prompted. Do not click the toast or type anything.", flush=True)
         print("The harness will terminate only its own synthetic child after observing a new SENT event.", flush=True)
@@ -75,6 +77,8 @@ def main():
                 del value
             except EOFError:
                 outcome = "EOFError"
+            except KeyboardInterrupt:
+                outcome = "KeyboardInterrupt"
     finally:
         setattr(module, name, original)
     restored = getattr(module, name) is original
@@ -87,7 +91,7 @@ def main():
         raise RuntimeError("Fixture original callable restoration failed")
     if args.case == "Terminate":
         raise RuntimeError("Unexpected completion of termination fixture")
-    expected = "EOFError" if args.case == "Eof" else "MATCH"
+    expected = {"Eof": "EOFError", "Interrupt": "KeyboardInterrupt"}.get(args.case, "MATCH")
     if outcome != expected:
         raise RuntimeError("Unexpected synthetic outcome; no input contents logged")
     print("PASS: Synthetic Python input completed.", flush=True)
