@@ -18,6 +18,11 @@ try {
     $original = Get-Command npx -ErrorAction Stop
     $candidate = Get-Command -Name $candidatePath -CommandType ExternalScript -ErrorAction Stop
     if ($original.Path -ine $originalPath) { throw 'Synthetic original not selected.' }
+    # Missing runtime cannot register a guarded handler. Synthetic tests
+    # intentionally use unguarded mode only after this negative control.
+    $runtimeRefused = $false
+    try { $null = Start-MarchSignalNpxLookupCandidate -Original $original -Candidate $candidate -RequireRuntimeIdentity } catch { $runtimeRefused = $true }
+    if (-not $runtimeRefused -or $null -ne $lookup.PostCommandLookupAction) { throw 'Missing runtime accepted.' }
     $registration = Start-MarchSignalNpxLookupCandidate -Original $original -Candidate $candidate
     $out = npx
     if ($out -cne 'candidate' -or $LASTEXITCODE -ne 8 -or $registration.State.Redirects -ne 1) { throw 'Lookup route failed.' }
@@ -42,7 +47,7 @@ try {
     $lookup.PostCommandLookupAction = $null
     $out = npx
     if ($out -cne 'original' -or $LASTEXITCODE -ne 7) { throw 'Original route not restored.' }
-    Write-Host 'PASS: Lookup ownership, duplicate refusal, explicit bypass, changed-file bypass and native restoration.'
+    Write-Host 'PASS: Lookup ownership, missing runtime refusal, duplicate refusal, explicit bypass, changed-file bypass and native restoration.'
 } finally {
     # This disposable process owns all handlers created by this test.
     $lookup.PostCommandLookupAction = $null
