@@ -35,3 +35,5 @@
 - D020: accept actual launcher retest 13/13. Test per-child diagnostic context through Node CLI flags rather than process-wide environment mutation. No automatic replacement of custom launcher functions. Require proof of descendant isolation and supported native behavior before production integration.
 
 - D021: per-child diagnostic must preserve Windows path strings across dotenv serialization. Use single-quoted values with explicit delimiter rejection; add actual writer round-trip tests and fixed guard status codes, retain native fail-open behavior. No broadening of eligibility guards.
+
+- D022: accept the isolated fixture context/lifecycle result separately from foreground activation. Preserve focus retry guards and stable runtime; compare previously accepted launcher and ordinary Read-Host against isolated launcher under matched conditions before deciding whether changes are justified. Do not count a harness Pass as foreground success or claim a causal link to isolation.
