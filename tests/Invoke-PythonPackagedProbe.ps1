@@ -51,7 +51,7 @@ try {
     $result = $evidence.BridgeResult
     $callbackRecords = @()
     $monitorRecords = @()
-    foreach ($id in @($result.MonitorIds)) {
+    foreach ($id in @($result.MonitorIds | Where-Object { $null -ne $_ })) {
         if ($id -cnotmatch '^mi-[0-9a-f]{13}$') { throw 'Invalid monitor id.' }
         $pattern = ' MONITOR=' + [regex]::Escape($id) + '(?:\s|$)'
         foreach ($log in @('callback-focus.log','readhost-monitor.log')) {
