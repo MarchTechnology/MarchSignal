@@ -5,7 +5,7 @@ function global:Get-MarchSignalNpxHookStatus {
         $registration.Lookup.PostCommandLookupAction,$registration.Handler)
     [pscustomobject]@{
         Active = [bool]$owned
-        Reason = if ($owned) {'Registered'} elseif ($global:MarchSignalNpxHookReason) {$global:MarchSignalNpxHookReason} else {'NotInitialized'}
+        Reason = if ($owned) {'Registered'} elseif ($null -ne $registration) {'OwnershipLost'} elseif ($global:MarchSignalNpxHookReason) {$global:MarchSignalNpxHookReason} else {'NotInitialized'}
         Redirects = if ($owned) {$registration.State.Redirects} else {0}
         RuntimeIdentityRejections = if ($owned) {$registration.State.RejectedRuntimeIdentity} else {0}
         ChangedFileRejections = if ($owned) {$registration.State.RejectedChangedFiles} else {0}
