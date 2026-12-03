@@ -1,9 +1,51 @@
 # M4-D2-A: explicit audited Python launchers, synthetic input only.
 [CmdletBinding()]
-param()
+param(
+    [switch]$ValidateIntegrityAssertionOnly,
+    [switch]$CancellationAndSecureInput
+)
 $ErrorActionPreference = 'Stop'
+
+function Test-PythonProbeIntegrity {
+    param([psobject]$Evidence)
+    $flags = @('HandlerUnchanged','CandidateUnchanged','CountersUnchanged','Active',
+        'PathUnchanged','ConfigUnchanged','ProfileUnchanged','NodeOptionsAbsent',
+        'PythonResolutionUnchanged','ExecutableHashesUnchanged')
+    foreach ($name in $flags) {
+        $property = $Evidence.PSObject.Properties[$name]
+        if ($null -eq $property -or $property.Value -isnot [bool] -or -not $property.Value) {
+            return $false
+        }
+    }
+    $count = $Evidence.PSObject.Properties['RemainingMonitorRunspaces']
+    return ($null -ne $count -and $count.Value -is [int] -and $count.Value -eq 0)
+}
+
+function Test-PythonProbeIntegrityContract {
+    $sample = [ordered]@{
+        HandlerUnchanged=$true; CandidateUnchanged=$true; CountersUnchanged=$true; Active=$true
+        PathUnchanged=$true; ConfigUnchanged=$true; ProfileUnchanged=$true; NodeOptionsAbsent=$true
+        PythonResolutionUnchanged=$true; ExecutableHashesUnchanged=$true; RemainingMonitorRunspaces=0
+    }
+    if (-not (Test-PythonProbeIntegrity ([pscustomobject]$sample))) { throw 'Valid mixed-type evidence rejected.' }
+    $sample.RemainingMonitorRunspaces = 1
+    if (Test-PythonProbeIntegrity ([pscustomobject]$sample)) { throw 'Runspace leak accepted.' }
+    $sample.RemainingMonitorRunspaces = $false
+    if (Test-PythonProbeIntegrity ([pscustomobject]$sample)) { throw 'Boolean count accepted.' }
+    $sample.RemainingMonitorRunspaces = 0
+    $sample.Active = $false
+    if (Test-PythonProbeIntegrity ([pscustomobject]$sample)) { throw 'False flag accepted.' }
+    $sample.Active = 0
+    if (Test-PythonProbeIntegrity ([pscustomobject]$sample)) { throw 'Numeric flag accepted.' }
+    $sample.Remove('Active')
+    if (Test-PythonProbeIntegrity ([pscustomobject]$sample)) { throw 'Missing flag accepted.' }
+    Write-Host 'PASS: Integrity assertion contract 6/6.'
+}
 $oldExit = $global:LASTEXITCODE
 try {
+    if ($ValidateIntegrityAssertionOnly -and $CancellationAndSecureInput) { throw 'Choose a single diagnostic mode.' }
+    Test-PythonProbeIntegrityContract
+    if ($ValidateIntegrityAssertionOnly) { return }
     $status = MarchSignal status
     if (-not $IsWindows -or $Host.Name -ne 'ConsoleHost' -or
         [Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or
@@ -16,7 +58,11 @@ try {
     $beforePath = $env:PATH
     $configHash = (Get-FileHash -LiteralPath $status.ConfigPath).Hash
     $profileHash = (Get-FileHash -LiteralPath $PROFILE.CurrentUserCurrentHost).Hash
-    $probe = Join-Path $PSScriptRoot 'PythonInputBoundaryProbe.py'
+    $probe = if ($CancellationAndSecureInput) {
+        Join-Path $PSScriptRoot 'PythonCancellationSecureProbe.py'
+    } else {
+        Join-Path $PSScriptRoot 'PythonInputBoundaryProbe.py'
+    }
     $runtimes = @(
         @{ Name='PlatformIO'; Path=(Join-Path $HOME '.platformio\penv\Scripts\python.exe'); Version='3.12.7'; Hash='137C474A645A9471AB3A369084E7CD573CD8B7FF8F81CB85363FFFDF5904106C' },
         @{ Name='CPython312'; Path=(Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'); Version='3.12.7'; Hash='CA60CF785B2314A6D6599ECED15BDF094E6DB171BEC996B97A70B995942C3C37' },
@@ -58,10 +104,14 @@ try {
         RemainingMonitorRunspaces=@(Get-Runspace | Where-Object { $_.Name -like 'MarchSignal.ReadHost.*' -or $_.Name -like 'MarchSignal.Npm.*' }).Count
     }
     $integrity | ConvertTo-Json
-    if ($integrity.PSObject.Properties.Value -contains $false -or $integrity.RemainingMonitorRunspaces -ne 0) {
+    if (-not (Test-PythonProbeIntegrity $integrity)) {
         throw 'Existing runtime integrity failed.'
     }
-    Write-Host 'PASS: Three audited Python launchers; synthetic input boundary diagnostic only.'
+    if ($CancellationAndSecureInput) {
+        Write-Host 'PASS: Three audited Python launchers; cancellation simulation and secure input diagnostic only.'
+    } else {
+        Write-Host 'PASS: Three audited Python launchers; synthetic input boundary diagnostic only.'
+    }
 } finally {
     $global:LASTEXITCODE = $oldExit
 }
