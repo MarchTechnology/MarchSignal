@@ -16,7 +16,7 @@ TOKEN = "marchsignal-test"
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("trace", type=Path)
-    parser.add_argument("case", choices=("Control", "Input", "Getpass"))
+    parser.add_argument("case", choices=("Control", "Input", "Getpass", "Eof", "Terminate"))
     args = parser.parse_args()
     if not (sys.flags.isolated and sys.flags.no_site and sys.flags.dont_write_bytecode):
         raise RuntimeError("Require isolated diagnostic startup")
@@ -44,7 +44,7 @@ def main():
         print("PASS: No-input control completed.", flush=True)
         return
 
-    module, name = (builtins, "input") if args.case == "Input" else (getpass, "getpass")
+    module, name = (getpass, "getpass") if args.case == "Getpass" else (builtins, "input")
     original = getattr(module, name)
 
     def wrapped(*call_args, **call_kwargs):
@@ -54,29 +54,42 @@ def main():
         finally:
             record("END", 1)
 
-    print("Synthetic token only: marchsignal-test. Do not use a real password.", flush=True)
-    print("When the prompt appears, switch to Notepad, click INTERACTION to return, then type the token manually.", flush=True)
+    if args.case == "Eof":
+        print("EOF case: switch to Notepad, click INTERACTION, then press Ctrl+Z followed by Enter on an empty line.", flush=True)
+    elif args.case == "Terminate":
+        print("Termination case: switch to Notepad when prompted. Do not click the toast or type anything.", flush=True)
+        print("The harness will terminate only its own synthetic child after observing a new SENT event.", flush=True)
+    else:
+        print("Synthetic token only: marchsignal-test. Do not use a real password.", flush=True)
+        print("When the prompt appears, switch to Notepad, click INTERACTION to return, then type the token manually.", flush=True)
     if args.case == "Getpass":
         print("After focus returns, release all keys, then type the exact synthetic token once, without pasting or extra spaces.", flush=True)
+    outcome = "UNEXPECTED"
     try:
         setattr(module, name, wrapped)
         with warnings.catch_warnings():
             warnings.simplefilter("error", getpass.GetPassWarning)
-            value = getattr(module, name)("Synthetic hidden input: " if args.case == "Getpass" else "Synthetic input: ")
-            matched = value == TOKEN
-            del value
+            try:
+                value = getattr(module, name)("Synthetic hidden input: " if args.case == "Getpass" else "Synthetic input: ")
+                outcome = "MATCH" if value == TOKEN else "MISMATCH"
+                del value
+            except EOFError:
+                outcome = "EOFError"
     finally:
         setattr(module, name, original)
     restored = getattr(module, name) is original
     # Report independent metadata even on mismatch; never disclose the value,
     # its length, individual characters, or a hash of the hidden input.
     print(json.dumps({"Case": args.case,
-                      "Outcome": "MATCH" if matched else "MISMATCH",
+                      "Outcome": outcome,
                       "OriginalRestored": restored}), flush=True)
     if not restored:
         raise RuntimeError("Fixture original callable restoration failed")
-    if not matched:
-        raise RuntimeError("Synthetic token did not match; no input contents logged")
+    if args.case == "Terminate":
+        raise RuntimeError("Unexpected completion of termination fixture")
+    expected = "EOFError" if args.case == "Eof" else "MATCH"
+    if outcome != expected:
+        raise RuntimeError("Unexpected synthetic outcome; no input contents logged")
     print("PASS: Synthetic Python input completed.", flush=True)
 
 
