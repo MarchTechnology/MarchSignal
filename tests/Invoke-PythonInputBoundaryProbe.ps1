@@ -36,8 +36,11 @@ try {
     }
     foreach ($runtime in $runtimes) {
         Write-Host "=== Python boundary: $($runtime.Name) ==="
-        $extra = if ($runtime.Name -eq 'PlatformIO') { @('--interactive') } else { @() }
-        & $runtime.Path -I -S -B $probe @extra
+        if ($runtime.Name -eq 'PlatformIO') {
+            & $runtime.Path -I -S -B $probe --interactive
+        } else {
+            & $runtime.Path -I -S -B $probe
+        }
         if ($LASTEXITCODE -ne 0) { throw "Python boundary diagnostic failed: $($runtime.Name)" }
     }
     $after = MarchSignal status
