@@ -8,7 +8,7 @@ const root = process.env.MARCHSIGNAL_PROBE_NPM_ROOT;
 const trace = process.env.MARCHSIGNAL_PROBE_TRACE;
 if (!root || !trace) throw new Error('Missing diagnostic context');
 const real = fs.realpathSync;
-if (real(process.argv[1]) !== real(path.join(root, 'bin', 'npm-cli.js'))) {
+if (![real(path.join(root, 'bin', 'npm-cli.js')), real(path.join(root, 'bin', 'npx-cli.js'))].includes(real(process.argv[1]))) {
   throw new Error('Diagnostic restricted to npm CLI entry');
 }
 const entry = path.join(root, 'node_modules', 'libnpmexec', 'lib', 'index.js');

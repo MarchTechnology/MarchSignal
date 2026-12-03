@@ -27,3 +27,5 @@
 - D016: M4-B1 exact npm promise-boundary diagnostic accepted (4/4). Reuse stable scope monitor via an isolated parent runspace for M4-B2; no installed changes. Bridge metadata only, no auto-answers, no global preloads. A successful test bridge is not a production npm integration.
 
 - D017: accept M4-B2 bridge on exact fixture; separate launcher compatibility from event lifecycle hardening. Validate sequential trace state and preserve existing user functions before choosing any production launch path. No automatic interception claim, no installed changes. Reject overlapping events and malformed/replayed traces in the diagnostic.
+
+- D018: actual launcher test may temporarily set a process-local preload only in an explicit controlled offline diagnostic, with exact entry/fixture guards and finally restoration. This does not authorize a persistent or session-wide production preload. Preserve existing custom functions, no automatic retry or answer capture. Production integration requires a separate decision on safe per-child launch boundaries.

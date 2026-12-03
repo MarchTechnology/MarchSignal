@@ -1,6 +1,6 @@
 # M4-B1/B2 offline diagnostic. Stable MarchSignal stays installed.
 [CmdletBinding()]
-param([Parameter(Mandatory)][ValidateSet('BaselineDecline','Decline','No','Yes','Accept')][string]$Case,[switch]$Bridge)
+param([Parameter(Mandatory)][ValidateSet('BaselineDecline','Decline','No','Yes','Accept')][string]$Case,[switch]$Bridge,[ValidateSet('Direct','npm','npx')][string]$Launcher='Direct')
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows -or $Host.Name -ne 'ConsoleHost' -or [Console]::IsInputRedirected) { throw 'Interactive Windows ConsoleHost required.' }
 if ((MarchSignal status).Version -ne '1.2.0') { throw 'Expected installed MarchSignal 1.2.0.' }
@@ -11,6 +11,7 @@ $root = Join-Path $dir 'node_modules\npm'
 if (-not (Test-Path -LiteralPath $nodeExe -PathType Leaf)) { throw 'Node executable not found alongside npx. Do not substitute a custom function.' }
 if (-not (Test-Path -LiteralPath (Join-Path $root 'bin\npm-cli.js') -PathType Leaf)) { throw 'npm CLI not found alongside npx.' }
 $harness = Join-Path $PSScriptRoot 'Invoke-NpmPromptProbe.cjs'
+if ($Launcher -ne 'Direct' -and (-not $Bridge -or $Case -eq 'BaselineDecline')) { throw 'Launcher probe requires -Bridge and an instrumented case.' }
 if (-not $Bridge) {
     & $nodeExe $harness $root $Case
     if ($LASTEXITCODE -ne 0) { throw "Probe $Case did not meet the expected contract; retain the output." }
@@ -50,7 +51,11 @@ try {
     $null = $worker.AddParameter('ReadySignal',$ready)
     $async = $worker.BeginInvoke()
     if (-not $ready.Wait(5000)) { throw 'Bridge did not initialize.' }
-    & $nodeExe $harness $root $Case $trace
+    if ($Launcher -eq 'Direct') {
+        & $nodeExe $harness $root $Case $trace
+    } else {
+        & (Join-Path $PSScriptRoot 'Invoke-NpmLauncherFixture.ps1') -Launcher $Launcher -Case $Case -NodeExe $nodeExe -NpmRoot $root -TracePath $trace
+    }
     $nativeExit = $LASTEXITCODE
 } finally {
     try {

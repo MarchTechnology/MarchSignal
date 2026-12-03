@@ -1,0 +1,95 @@
+# Test-only offline fixture invoked from the existing bridge. Do not dot-source.
+param(
+    [Parameter(Mandatory)][ValidateSet('npm','npx')][string]$Launcher,
+    [Parameter(Mandatory)][ValidateSet('Decline','Accept','No','Yes')][string]$Case,
+    [Parameter(Mandatory)][string]$NodeExe,
+    [Parameter(Mandatory)][string]$NpmRoot,
+    [Parameter(Mandatory)][string]$TracePath
+)
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
+if ($env:NODE_OPTIONS -or $env:CI -or @(Get-ChildItem Env: | Where-Object Name -Match '^(npm_config_|MARCHSIGNAL_PROBE_)').Count) {
+    throw 'Existing Node/npm diagnostic/config environment present; refuse to modify it.'
+}
+$command = Get-Command $Launcher -ErrorAction Stop | Select-Object -First 1
+if ($command.CommandType -notin 'Function','ExternalScript','Application') { throw 'Unexpected launcher type.' }
+$cli = Join-Path $NpmRoot 'bin\npm-cli.js'
+$meta = Get-Content -LiteralPath (Join-Path $NpmRoot 'package.json') -Raw | ConvertFrom-Json
+if ($meta.name -ne 'npm' -or $meta.version -ne '11.19.0') { throw 'Expected npm 11.19.0.' }
+$work = Join-Path ([IO.Path]::GetTempPath()) ('MarchSignal-launcher-' + [guid]::NewGuid().ToString('N'))
+$fixture = Join-Path $work 'fixture'
+$project = Join-Path $work 'project'
+$userConfig = Join-Path $work 'user.npmrc'
+$globalConfig = Join-Path $work 'global.npmrc'
+$tar = Join-Path $work 'marchsignal-local-probe-1.0.0.tgz'
+$preload = (Join-Path $PSScriptRoot 'NpmLauncherPreload.cjs').Replace('\','/')
+if ($preload.Contains('"')) { throw 'Unsupported diagnostic path.' }
+$option = '--require="' + $preload + '"'
+$values = @{
+    NODE_OPTIONS=$option
+    MARCHSIGNAL_PROBE_NPM_ROOT=$NpmRoot
+    MARCHSIGNAL_PROBE_TRACE=$TracePath
+    MARCHSIGNAL_PROBE_FIXTURE=$tar
+    MARCHSIGNAL_PROBE_NODE_OPTIONS=$option
+}
+$previous = @{}
+foreach ($key in $values.Keys) { $previous[$key] = [Environment]::GetEnvironmentVariable($key,'Process') }
+$oldExit = $global:LASTEXITCODE
+$exitCode = $null
+$pushed = $false
+$restored = $false
+try {
+    $null = [IO.Directory]::CreateDirectory($fixture)
+    $null = [IO.Directory]::CreateDirectory($project)
+    [IO.File]::WriteAllText($userConfig,'')
+    [IO.File]::WriteAllText($globalConfig,'')
+    [IO.File]::WriteAllText((Join-Path $fixture 'package.json'),'{"name":"marchsignal-local-probe","version":"1.0.0","description":"Synthetic offline fixture"}')
+    [IO.File]::WriteAllText((Join-Path $project 'package.json'),'{"name":"marchsignal-probe-project","version":"1.0.0","private":true}')
+    $flags = @('--offline','--ignore-scripts','--no-audit','--no-fund','--no-update-notifier',"--userconfig=$userConfig","--globalconfig=$globalConfig","--cache=$(Join-Path $work 'cache')")
+    Push-Location -LiteralPath $project
+    $pushed = $true
+    & $NodeExe $cli @flags pack $fixture "--pack-destination=$work" --quiet
+    if ($LASTEXITCODE -ne 0 -or -not [IO.File]::Exists($tar)) { throw 'Local fixture pack failed.' }
+    $choice = @()
+    if ($Case -eq 'No') { $choice = @('--yes=false') }
+    if ($Case -eq 'Yes') { $choice = @('--yes=true') }
+    $nativeArgs = @($flags) + $choice + @("--package=$tar",'--call=echo MARCHSIGNAL_FIXTURE_EXECUTED')
+    Write-Host "Launcher probe: $Launcher ($($command.CommandType)), case $Case. Local fixture only."
+    if ($Case -in 'Accept','Decline') {
+        $answer = if ($Case -eq 'Accept') { 'y' } else { 'n' }
+        Write-Host "Switch away when prompt appears, click INTERACTION, then type $answer."
+    }
+    # Process environment is shared by runspaces. This is a bounded diagnostic
+    # exception, not a persistent/global preload policy. Do not run concurrent Node work.
+    foreach ($key in $values.Keys) { [Environment]::SetEnvironmentVariable($key,$values[$key],'Process') }
+    try {
+        $global:LASTEXITCODE = -9999
+        if ($Launcher -eq 'npm') { & $command exec @nativeArgs }
+        else { & $command @nativeArgs }
+        $exitCode = $global:LASTEXITCODE
+    } finally {
+        foreach ($key in $values.Keys) { [Environment]::SetEnvironmentVariable($key,$previous[$key],'Process') }
+        $restored = @($values.Keys | Where-Object { [Environment]::GetEnvironmentVariable($_,'Process') -cne $previous[$_] }).Count -eq 0
+    }
+    . (Join-Path $PSScriptRoot 'NpmProbeTraceState.ps1')
+    $snapshot = if ([IO.File]::Exists($TracePath)) { [IO.File]::ReadAllText($TracePath) } else { '' }
+    $state = Get-NpmProbeTraceState -Snapshot $snapshot
+    $expected = if ($Case -in 'Decline','Accept') { 1 } else { 0 }
+    $expectedExit = if ($Case -in 'Yes','Accept') { 0 } else { 1 }
+    $pass = $restored -and $state.ProcessId -gt 0 -and $state.ActiveId -eq 0 -and
+        $state.BeginCount -eq $expected -and $state.EndCount -eq $expected -and $exitCode -eq $expectedExit
+    [pscustomobject]@{
+        Launcher=$Launcher; LauncherType=[string]$command.CommandType; Case=$Case
+        NativeExitCode=$exitCode; Ready=($state.ProcessId -gt 0)
+        BeginCount=$state.BeginCount; EndCount=$state.EndCount; ActiveAtExit=$state.ActiveId
+        EnvironmentRestored=$restored; Pass=[bool]$pass
+    } | ConvertTo-Json | Write-Host
+    if (-not $pass) { throw 'Actual launcher did not meet diagnostic contract; do not retry automatically.' }
+} finally {
+    foreach ($key in $values.Keys) { [Environment]::SetEnvironmentVariable($key,$previous[$key],'Process') }
+    if ($pushed) { Pop-Location }
+    if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
+    $global:LASTEXITCODE = $oldExit
+}
+# Parent expects harness success, separately from the observed native exit code.
+$global:LASTEXITCODE = 0
