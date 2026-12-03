@@ -119,3 +119,5 @@
 - D062: accept M4-C3-B partial 8/12; actual native picker appears, but timeout prevents accepting decline and final integrity. Correct ignored stateDir fixture setting and timeout evidence handling, retry pending case only. Do not infer user-input failure or automatic detection from timeout; no vendor/global changes.
 
 - D063: accept M4-C3-B 12/12 from combined initial and retry evidence; native prompt and explicit decline established. Explore read-only shared console input-mode telemetry as M4-C3-C, not a reliable prompt classifier. No automatic notifications unless independent positive/negative evidence supports a bounded mechanism; no mode mutation, input capture or vendor modifications.
+
+- D064: accept M4-C3-C 14/14 telemetry, reject console mode as standalone prompt detector (669 samples, zero transitions across positive and negative cases). M4-C4-A verifies existing explicit scope fallback on private pending fixture; not automatic pnpm integration. Keep automatic native prompt detection blocked pending reliable supported evidence. No terminal replacement, input capture, polling in production or vendor changes.
