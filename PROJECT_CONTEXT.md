@@ -9,3 +9,5 @@ Current phase: all nine M1 primary tests PASS after isolated F13 retest, includi
 On feat/read-host: candidate 1.1.0-rc.1 adds the native Read-Host proxy and isolated lifetime monitor. No Windows runtime result for this candidate yet.
 
 M2 update: rc.1 runtime 9/15 PASS, F17–F22 failed. Candidate rc.2 uses a separate runspace inside the interactive process rather than hidden child pwsh. Focus algorithm unchanged; callback payload extended only for Read-Host. Inspect readhost-monitor.log and callback-focus.log for correlated MONITOR IDs. No user input contents in monitor logs. Runtime acceptance pending.
+
+Latest M2 evidence: rc.2 ee9d0d5 installs and runs; monitor lifecycle and notification submission pass. Callback receipt is delayed until prompt cleanup in the submitted sample; focus provenance is unknown. Diagnose apartment and receiver placement before changing runtime code. Do not treat ALREADY_FOCUSED as proof of focus movement.
