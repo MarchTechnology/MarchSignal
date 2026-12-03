@@ -6,7 +6,7 @@
 4. Cold start: close all sessions, clear old toasts, start a new session. Repeat first completion activation five times.
 5. Two windows: verify cross-window routing, minimized restore and maximized preservation.
 6. All busy: first register callback in A with test focus. Run pwsh -NoProfile -Command 'Start-Sleep -Seconds 120' in A; run test action in B; click ACTION while both are blocked and before manually focusing or responding. Require KIND=ACTION and actual focus change, not ALREADY_FOCUSED.
-7. Close callback receiver; send new toast from remaining session. Require verified correct target.
+7. Receiver failover: initialize two visible consoles using Start-Sleep -Seconds 7 and click each completion toast. Confirm the same receiver serves both. Close that receiver, clear older toasts without closing the remaining console, then run Start-Sleep -Seconds 7 in the remaining console. Switch away, click the new completion toast once, avoid additional input until focus changes or 2 seconds elapse. Require receiver handover and VERIFIED=True with the correct target. Record handover separately from foreground success. Prefer Start-Sleep rather than test focus here because test focus may also trigger automatic completion at the 5-second threshold.
 8. Check focus.log path: %LOCALAPPDATA%/MarchSignal/callback-focus.log. Require MODE=DOTNET, VERIFIED=True; inspect Reason and timestamps.
 9. Verify backup, update from a clean checkout, and rollback in an isolated test profile. Do not overwrite unrelated changes.
 10. Read-Host feature branch: ordinary, AsSecureString, MaskInput, Ctrl+C, focused suppression, 60-second reminders, no leaked prompt/answer, completion/Git regression.
