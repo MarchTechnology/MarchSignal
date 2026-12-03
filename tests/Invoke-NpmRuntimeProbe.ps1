@@ -2,8 +2,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateSet('npm','npx')][string]$Launcher,
-    [Parameter(Mandatory)][ValidateSet('Decline','Accept','No','Yes','Passthrough')][string]$Case
-)
+    [Parameter(Mandatory)][ValidateSet('Decline','Accept','No','Yes','Passthrough')][string]$Case,
+    [switch]$Cooperative
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 if ((MarchSignal status).Version -ne '1.3.0-rc.1') { throw 'Expected installed 1.3.0-rc.1.' }
@@ -18,6 +18,19 @@ $nodeExe = Join-Path $nodeDir 'node.exe'
 $root = Join-Path $nodeDir 'node_modules\npm'
 $npmCli = Join-Path $root 'bin\npm-cli.js'
 $entry = if ($Launcher -eq 'npm') { $npmCli } else { Join-Path $root 'bin\npx-cli.js' }
+if ($Cooperative) {
+    if ($Case -eq 'Passthrough') { throw 'Use the original runtime probe for Passthrough; cooperative probe requires a supported fixture.' }
+    . (Join-Path (Split-Path -Parent $PSScriptRoot) 'NpmLauncher.ps1')
+    $activeNpm = Get-Command npm -CommandType Function -ErrorAction Stop
+    $body = $activeNpm.ScriptBlock.ToString().Replace([string][char]13+[char]10,[string][char]10).Trim()
+    $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($body)))
+    if ($hash -cne 'DB198D0265BE240FE38923817FBEA660583DDD821668A81DC45B4EF86009E6FD') { throw 'Active npm function changed since audit.' }
+    if ($Launcher -eq 'npm') {
+        $shimPath = Resolve-MarchNativeCommand 'npm.cmd'
+    } else {
+        $shimPath = $npx.Source
+    }
+}
 $work = Join-Path ([IO.Path]::GetTempPath()) ('MarchSignal-runtime-probe-' + [guid]::NewGuid().ToString('N'))
 $fixture = Join-Path $work 'fixture'
 $project = Join-Path $work 'project'
@@ -66,7 +79,16 @@ console.log('PASS: Package child has no diagnostic context.');
     }
     $start = [DateTimeOffset]::UtcNow
     $global:LASTEXITCODE = -9999
-    Invoke-MarchSignalNpm -NodeExe $nodeExe -CliPath $entry -ArgumentList $nativeArgs
+    if ($Cooperative) {
+        # Candidate launch boundary only, no replacement of live functions.
+        $plan = Resolve-MarchSignalCooperativeLaunch -Launcher $Launcher -ShimPath $shimPath -ArgumentList $nativeArgs
+        if ($null -eq $plan) { throw 'Cooperative launch plan declined; no fixture command executed.' }
+        if ($plan.NodeExe -ine $nodeExe -or $plan.CliPath -ine $entry) { throw 'Unexpected native launch selection.' }
+        Write-Host 'PASS: Cooperative launch plan selected audited native entry.'
+        Invoke-MarchSignalNpm -NodeExe $plan.NodeExe -CliPath $plan.CliPath -ArgumentList $plan.ArgumentList
+    } else {
+        Invoke-MarchSignalNpm -NodeExe $nodeExe -CliPath $entry -ArgumentList $nativeArgs
+    }
     $exitCode = $global:LASTEXITCODE
     $records = @(Get-Content -LiteralPath $log -Tail 100 -ErrorAction Stop | ForEach-Object {
         try { ConvertFrom-Json -InputObject $_ -DateKind String } catch {}

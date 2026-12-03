@@ -49,3 +49,5 @@
 - D027: accept installed rc.1 runtime 18/18 for explicit adapter. Preserve prior focus failures; audit actual stock shim fingerprints, prefix selection and argument mode before cooperative launcher changes. Never silently bypass global-prefix selection or replace existing JSON-aware functions/vendor shims. No installer changes at this gate.
 
 - D028: avoid assigning to PowerShell automatic Matches variable in launcher audit; require Boolean JSON contract on actual audit output before launcher integration. Diagnostic-only fix.
+
+- D029: accept active shim audit. Source-only conservative launch-plan resolver before any profile integration, recheck prefix/version per invocation and retain original launcher for unsupported cases. Never shadow npx.ps1 without preserving its original invocation and pipeline semantics. No vendor modifications or persistent preload.
