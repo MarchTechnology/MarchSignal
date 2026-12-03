@@ -103,3 +103,5 @@
 - D054: accept R05-R07; snapshot hashes pass but raw JSON boolean preflight stops before restore. Validate effective config through hash-verified snapshot loader (default-true keys may be absent); retain raw presence diagnostics and exact config bytes. Resume only R08 then R09-R11; no installer/runtime source changes.
 
 - D055: accept R08 with 22/22 verified files and exact profile/config restoration. Confirm missing InteractionEnabled is a valid default-true config omission, not an installer defect. Restart and run R09-R11 before closing rollback acceptance; retain backups and checkpoint.
+
+- D056: accept rc.3 rollback round trip 15/15 and close persistent npx scoped acceptance; retain opted-in rc.3 and both snapshots, no stable promotion. M4-C1 starts with read-only pnpm/pnpx inventory (666dad2), no package execution or automatic integration until actual runtime and prompt boundary verified. Shared CORE_WINDOW and controlled startup benchmark remain open.
