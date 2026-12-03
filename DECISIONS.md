@@ -141,3 +141,5 @@
 - D073: accept actual N06 KeyboardInterrupt and parent recovery cleanup evidence; keep strict C2-B 17/18 until omitted Python resolution and executable hash checks are verified read-only. Do not repeat Ctrl+C; no full uninterrupted harness or parent-crash acceptance. No production changes.
 
 - D074: close C2-B 18/18 using final identity and exact callback correlation (31ms, DESKTOP_SHELL). Proceed with fixed direct-vs-runpy script compatibility at ordinary site startup; report execution metadata differences separately, do not assert transparent or automatic integration. No runtime modifications or global Python hooks.
+
+- D075: accept D2-D1 18/18, 12/12 selected parity pairs with 12 metadata differences. Reject transparent runpy replacement; test explicit import and direct invocation with instance-level input/getpass delegation, bounded metadata-only trace and existing consumer. No global hooks, production installation or arbitrary-script claims.
