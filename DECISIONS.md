@@ -147,3 +147,5 @@
 - D076: accept D2-D2-A 27/27 including nine contract tests and three native direct cooperative cases. Stage explicit module and native PowerShell launcher with child-only context; do not integrate installer/profile until staged acceptance. No transparent automatic Python interception, no global hooks, trusted cooperative applications only; preserve native exit and no retry.
 
 - D077: accept D2-D2-B1 30/30; stage rc.4 installed explicit Python launcher and module with default-off Boolean configuration, existing hooks preserved, exact snapshot and fresh-session installation gate. No stable release or automatic interception; verify default-off before opt-in and test rollback with rc.4 installer.
+
+- D078: accept B2-A installed rc.4 default-off 22/22; preserve exact rc.3 backup and checkpoint. Enable only PythonIntegrationEnabled and test existing installed probes; npx reload rebuild is expected, per-scenario integrity must remain unchanged. No reinstall, release or production source modification for this gate.
