@@ -127,3 +127,5 @@
 - D066: accept M4-D1 inventory and exact pnpm callback correlation (24ms verified first attempt DESKTOP_SHELL). Begin explicit isolated Python input audit/wrapper comparison across three fingerprinted launchers; audit payloads ignored, no getpass or global instrumentation, no automatic Python claim. SSH remains separate.
 
 - D067: M4-D2-A first invocation blocked at argparse by malformed optional argument forwarding. Replace optional splat with explicit literal argument invocation; retry entire input diagnostic. No Python boundary acceptance or runtime changes yet.
+
+- D068: accept M4-D2-A actual 19/19 input cases and ten true integrity flags plus zero runspaces, but correct final mixed-type assertion before harness closure. Audit result absent on redirected success, so audit events alone are insufficient for paired lifecycle. Use typed assertion regression without repeating 19 cases; proceed with simulated cancellation and synthetic native getpass in isolated processes, no credential capture or actual Ctrl+C claim.
