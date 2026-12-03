@@ -77,13 +77,25 @@ namespace MarchSignalTests {
     public sealed class FakeNotifier {
         public static FakeToast Last;
         public static int ThreadId;
-        public void Show(FakeToast toast) { Last = toast; ThreadId = Environment.CurrentManagedThreadId; }
+        public static string BlockTag;
+        public static readonly ManualResetEventSlim Entered = new ManualResetEventSlim(false);
+        public static readonly ManualResetEventSlim Release = new ManualResetEventSlim(false);
+        public void Show(FakeToast toast) {
+            if (toast.Tag == BlockTag) {
+                Entered.Set();
+                if (!Release.Wait(10000)) throw new TimeoutException("Fake Show release missing.");
+            }
+            Last = toast;
+            ThreadId = Environment.CurrentManagedThreadId;
+        }
     }
     public sealed class FakeHistory {
         public static string RemovedTag, RemovedGroup;
         public static int ThreadId;
+        public static readonly ManualResetEventSlim Removed = new ManualResetEventSlim(false);
         public void Remove(string tag, string group) {
             RemovedTag = tag; RemovedGroup = group; ThreadId = Environment.CurrentManagedThreadId;
+            Removed.Set();
         }
     }
     public static class FakeManager {
@@ -134,6 +146,32 @@ try {
         if (-not $cancelled -or [MarchSignalTests.FakeNotifier]::Last.Tag -cne $id) { throw 'Cancelled submission was not rejected.' }
     } finally { $signal.Dispose() }
     Write-Host 'PASS: MTA toast transport, exact removal and pre-cancellation (fake WinRT types).'
+
+    $lateId = 'mr-123456789abcd'
+    [MarchSignalTests.FakeNotifier]::BlockTag = $lateId
+    [MarchSignalTests.FakeHistory]::Removed.Reset()
+    $timedOut = $false
+    try {
+        try {
+            [MarchSignal.DirectToast103]::SubmitToast([MarchSignalTests.FakeXml],[MarchSignalTests.FakeToast],'<toast/>',$lateId,1000,$null)
+        } catch {
+            if ($_.Exception.GetBaseException() -isnot [TimeoutException]) { throw }
+            $timedOut = $true
+        }
+        if (-not $timedOut -or -not [MarchSignalTests.FakeNotifier]::Entered.IsSet) {
+            throw 'In-flight timeout was not isolated.'
+        }
+    } finally {
+        [MarchSignalTests.FakeNotifier]::Release.Set()
+    }
+    if (-not [MarchSignalTests.FakeHistory]::Removed.Wait(5000) -or
+        [MarchSignalTests.FakeHistory]::RemovedTag -cne $lateId -or
+        [MarchSignalTests.FakeHistory]::RemovedGroup -cne $lateId) {
+        throw 'Timed-out Show did not receive exact late cleanup.'
+    }
+    # Queue a barrier removal to ensure all prior work and diagnostics completed.
+    [MarchSignal.DirectToast103]::RemoveToast($id,5000)
+    Write-Host 'PASS: In-flight timeout and exact late cleanup (fake WinRT types).'
 } finally {
     if (Test-Path -LiteralPath $testDirectory) { Remove-Item -LiteralPath $testDirectory -Recurse -Force }
 }

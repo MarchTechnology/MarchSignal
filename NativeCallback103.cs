@@ -200,18 +200,25 @@ namespace MarchSignal {
                 failure = ex.GetBaseException();
                 TransportLog(request.Id, request.Operation, "ERROR_TYPE=" + failure.GetType().Name);
             } finally {
+                // Publish a completed state only when no slow cleanup remains.
+                // A timeout must never wait on an in-flight history removal.
+                if (failure != null) CleanupTransport(request);
                 int prior = Interlocked.CompareExchange(ref request.State, 2, 0);
-                if (request.LateCleanup != null && (prior == 1 || failure != null)) {
-                    try {
-                        request.LateCleanup();
-                        TransportLog(request.Id, request.Operation, "LATE_CLEANUP_DONE");
-                    } catch (Exception ex) {
-                        TransportLog(request.Id, request.Operation, "LATE_CLEANUP_ERROR_TYPE=" + ex.GetBaseException().GetType().Name);
-                    }
-                }
-                if (prior == 1) request.Completion.TrySetCanceled();
-                else if (failure != null) request.Completion.TrySetException(failure);
+                if (prior == 1) {
+                    request.Completion.TrySetCanceled();
+                    if (failure == null) CleanupTransport(request);
+                } else if (failure != null) request.Completion.TrySetException(failure);
                 else request.Completion.TrySetResult(true);
+            }
+        }
+
+        static void CleanupTransport(TransportRequest request) {
+            if (request.LateCleanup == null) return;
+            try {
+                request.LateCleanup();
+                TransportLog(request.Id, request.Operation, "LATE_CLEANUP_DONE");
+            } catch (Exception ex) {
+                TransportLog(request.Id, request.Operation, "LATE_CLEANUP_ERROR_TYPE=" + ex.GetBaseException().GetType().Name);
             }
         }
 
