@@ -129,3 +129,5 @@
 - D067: M4-D2-A first invocation blocked at argparse by malformed optional argument forwarding. Replace optional splat with explicit literal argument invocation; retry entire input diagnostic. No Python boundary acceptance or runtime changes yet.
 
 - D068: accept M4-D2-A actual 19/19 input cases and ten true integrity flags plus zero runspaces, but correct final mixed-type assertion before harness closure. Audit result absent on redirected success, so audit events alone are insufficient for paired lifecycle. Use typed assertion regression without repeating 19 cases; proceed with simulated cancellation and synthetic native getpass in isolated processes, no credential capture or actual Ctrl+C claim.
+
+- D069: close M4-D2-A typed assertion regression 6/6 and accept M4-D2-B 16/16, including synthetic hidden input and 27 simulated cases. Reuse existing bounded trace consumer for fixed Python notification fixture, test-only; no automatic arbitrary-script hook or real cancellation acceptance. Require negative control, exact prompt lifecycle and callback correlation, cleanup, no credential data.
