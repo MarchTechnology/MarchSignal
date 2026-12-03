@@ -73,3 +73,5 @@
 - D039: accept temporary npx Accept/Yes runtime contracts; N06 reported pass pending raw log. Retain shared foreground safety gate. Evaluate public post-command lookup API using disposable stock-derived argv fixtures before any persistent npx routing, rather than fixed alias or generic argument replay. Refuse existing lookup handlers; no production hook enabled.
 
 - D040: accept lookup feasibility and N06 raw evidence. Test actual runtime with scoped owned post-lookup handler, no profile edits; guard exact original/candidate bytes, refuse foreign handlers and remove only own delegate. No persistent hook yet.
+
+- D041: accept scoped actual npx lookup runtime N07–N09 (3/3), including N08 cross-process DESKTOP_SHELL foreground activation. Retain historical CORE_WINDOW failure and shared release gate. Before persistent installation, verify command discovery metadata, invocation/pipeline parity, overhead, and actual isolated FNM changes; do not assume temporary handler success proves persistent compatibility. No runtime or profile changes at this checkpoint.
