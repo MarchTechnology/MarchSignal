@@ -3,8 +3,8 @@
 | ID | Scope | Status |
 |---|---|---|
 | M0 | MarchNotify 1.0.2 completion, Git interaction, direct callback, multi-window routing, failover, cleanup | Runtime PASS on original name |
-| M1 | MarchSignal repository bootstrap, namespace migration, Git updater, installer and rollback | Nine primary acceptance checks PASS after isolated F13 retest; rollback and hosted CI pending |
-| M2 | Read-Host ordinary, secure and masked input, reminders, cancellation and regression | Candidate; not stable |
+| M1 | MarchSignal repository bootstrap, namespace migration, Git updater, installer and rollback | Nine primary acceptance checks and shared installer rollback PASS; hosted CI pending |
+| M2 | Read-Host ordinary, secure and masked input, reminders, cancellation and regression | Local acceptance PASS; hosted CI and stable release pending |
 | M3 | PowerShell confirmation and mandatory parameters | Planned; host-specific feasibility required |
 | M4 | npm/pnpm, SSH, Python and other CLI interaction | Planned; per-application detection, not universal |
 
@@ -59,3 +59,7 @@ Runtime 84a6b26, PowerShell 7.6.10 STA: source, payload, registrar, fake transpo
 ### rc.4 final regression acceptance
 
 Operator checklist 22/22 PASS, including F18–F22, five cold starts, minimized/maximized and R10. Submitted logs contain 11 rc.4 native sends, five exact removals and ten distinct first-attempt verified activations (mean 23.7 ms, range 17–31 ms), with no transport error/timeout. R10 transport 8 ms (BEGIN to SHOW_DONE), foreground 28 ms, exact removal 3 ms; monitor disposed 37 ms after stop request. Screenshot shows earlier SUCCESS toast retained in Notification Center. The latest log contains no additional rc.4 records for all repeated F18–F22/cold-start/window-state tests; these are operator-reported PASS rather than separately log-verified. No remaining named monitor runspaces in submitted inspection. Runtime source 84a6b26 unchanged. Proceed with controlled installer rollback rc.4 to rc.3 and reinstallation, preserving configuration/profile and checking SHA256. Hosted CI remains unresolved (latest previously inspected run 47036138726 failed with unavailable steps/logs). No stable merge or release tag yet.
+
+### Installer rollback and reinstall acceptance
+
+On Windows PowerShell 7.6.10, checkout 3fb2a6f with rc.4 runtime 84a6b26: controlled rollback rc.4 to rc.3 PASS, 14 saved files plus profile restored byte-identically by SHA256; pre-rollback profile/config/repository path hashes matched. Reopened rc.3 status and native input smoke reported PASS. Reinstall rc.4 source validation and installer PASS; initial verification interrupted by a mistyped local destination path, corrected without reinstall. Final SHA256 checks: 12 package files identical to checkout, config and repository path identical to pre-rollback snapshot, profile identical (15/15). Reopened rc.4 status and smoke: READHOST, COMPLETION and Git ACTION verified first attempt in 29, 31 and 30 ms respectively; native transport BEGIN to SHOW_DONE 70, 12 and 77 ms; exact removal succeeded for both interactive toasts, no remaining named monitor runspaces. An additional rc.4 Read-Host activation in the supplied tail verified in 18 ms. Cumulative distinct submitted rc.4 records: 14/14 first-attempt FOCUSED, mean 24.6 ms (17–31 ms); this is not a universal reliability guarantee. All 16 rollback checklist items PASS. Local acceptance complete; do not repeat full runtime tests without a runtime change. Hosted CI run 47038008197 (commit 3fb2a6f) failed in three seconds, job 144018987307 returned no steps; logs 404 BlobNotFound. API access to annotations/settings unavailable; inspect authenticated Actions UI before selecting a remedy. No waiver, merge or stable tag yet.

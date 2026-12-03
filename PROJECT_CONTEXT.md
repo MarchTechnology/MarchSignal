@@ -4,7 +4,7 @@ Product: MarchSignal (formerly MarchNotify). Repository: MarchTechnology/MarchSi
 
 Original evidence: stable installer smoke tests 3/3, all foreground activations verified, 17–31 ms; rc.2 direct .NET callback 5/5, including a Git retry while all sessions were blocked. rc.1 cold start 5/5. Prior URI handlers failed foreground activation; they are retired. PowerShell scriptblock event callbacks could be delayed while native commands blocked the runspace.
 
-Current phase: all nine M1 primary tests PASS after isolated F13 retest, including receiver handover and focus. M2 candidate testing may proceed on feat/read-host. Rollback and hosted CI remain unverified release gates; main stays on version 1.0.2. See MILESTONES.md for evidence. Keep unrelated profile customizations (MarchJson, FNM, Oh My Posh) intact. Use this document and milestones for cross-session context. Do not publish local profile contents, credentials or user logs.
+Current phase: local acceptance of rc.4 on feat/read-host complete, including installer rollback/reinstall. Hosted CI is the remaining release gate. Main stays 1.0.2; do not promote until CI is resolved or an explicit release exception is approved. Keep unrelated profile customizations (MarchJson, FNM, Oh My Posh) intact. See MILESTONES.md for evidence. Do not publish local profile contents, credentials or user logs.
 
 On feat/read-host: candidate 1.1.0-rc.1 adds the native Read-Host proxy and isolated lifetime monitor. No Windows runtime result for this candidate yet.
 
@@ -23,3 +23,5 @@ Latest M2: rc.3 final runtime 9/11 PASS; R06/R09 stalled inside toast submission
 Latest M2: rc.4 84a6b26 transport diagnostic gate 15/15 PASS; nine first-attempt activations, R06/R09 resolved on retest, no transport timeout. Complete remaining rc.4 regression, exact removal isolation and rollback before promotion. Hosted CI still fails without accessible step/log details. Main stays 1.0.2.
 
 Latest M2: rc.4 final regression operator checklist 22/22 PASS, R10 supported by screenshot and exact-ID logs. Ten distinct rc.4 activations verified, mean 23.7 ms, 11 sends and five removals in evidence. Some repeated tests have manual acceptance only. Runtime frozen at 84a6b26; next controlled rollback/reinstall and hosted CI investigation. Main stays 1.0.2 until release gates addressed.
+
+Latest M2: rollback acceptance 16/16 PASS, reinstall SHA256 15/15, post-reinstall smoke 3/3 first-attempt verified. Local acceptance complete on unchanged rc.4 runtime. CI run 47038008197 failed without accessible steps/logs; cause unknown. Next inspect Actions UI, not speculative runtime changes.
