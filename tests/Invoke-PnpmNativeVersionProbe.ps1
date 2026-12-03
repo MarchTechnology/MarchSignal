@@ -54,6 +54,9 @@ try {
         $psi.Environment['COREPACK_ENABLE_AUTO_PIN'] = '0'
         $psi.Environment['COREPACK_ENV_FILE'] = '0'
         $psi.Environment['npm_config_offline'] = 'true'
+        $psi.Environment['PNPM_HOME'] = Join-Path $Directory 'pnpm-home'
+        $psi.Environment['npm_config_userconfig'] = Join-Path $Directory 'empty.npmrc'
+        $psi.Environment['npm_config_globalconfig'] = Join-Path $Directory 'empty-global.npmrc'
         if ($Trace) {
             $psi.Environment['MARCHSIGNAL_PNPM_TEST_TARGET'] = $Target
             $psi.Environment['MARCHSIGNAL_PNPM_TEST_TRACE'] = $Trace
@@ -93,6 +96,12 @@ try {
         } else {
             '393EAAA5AC525888CFEB3312559BB4AC551167FD0EAB0E27835D78EC1B5E3468'
         }
+        $cacheMarkerHash = if ($version -eq '12.7.0') {
+            '4214C689DD1A15E3BE54B863B6ED08776C72A3A1F91C174484E756A709CEC43A'
+        } else {
+            '42FDBE623F4F03F18EBDF89197438959D631EF7AE722679C786D6D75A9C92E7A'
+        }
+        Assert-FileHash (Join-Path $source '.corepack') $cacheMarkerHash
         Assert-FileHash (Join-Path $source 'package.json') $manifestHash
         Assert-FileHash (Join-Path $source 'pnpm-native.exe') $nativeHash
         Assert-FileHash (Join-Path $source 'bin\pnpm.mjs') 'B6E13402C88A275F5B1EC4FB420DF8763179BBE9F2B87A10911BE44A3622D68D'
