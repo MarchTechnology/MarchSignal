@@ -41,3 +41,5 @@
 - D023: proceed with per-child integration design independently of shared foreground reliability. Record isolated retest success and all historical failures; no safety guard relaxation. Use bounded read-only window metadata diagnostic, and retain shared focus verification as a release gate. No automatic replacement of custom launchers or global preload.
 
 - D024: capture bounded callback-time metadata to distinguish Windows Shell window class and input guard status without logging raw input or arbitrary window metadata. Preserve foreground policy, bounded retries and taskbar fallback; do not claim a foreground fix from diagnostic changes. Validate on next installed candidate, not stable v1.2.0.
+
+- D025: cooperative native launch adapter first, source-only and explicitly opted in; exact-version/fingerprint and callsite gating, no automatic replacement of user functions. Preserve native operation once, no retry even on startup failure. Require runtime integration tests before installer/profile wiring.
