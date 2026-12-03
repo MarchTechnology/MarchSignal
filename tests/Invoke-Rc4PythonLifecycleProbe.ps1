@@ -123,7 +123,7 @@ try {
     $newHash = (Get-FileHash -LiteralPath $temp).Hash
     if ($target -and $newHash -cne $life.EnabledHash) { throw 'Re-enable would not restore exact original enabled config bytes.' }
     if ((Get-FileHash -LiteralPath $configPath).Hash -cne $configHash) { throw 'Concurrent config modification detected.' }
-    [IO.File]::Replace($temp,$configPath,$null)
+    [IO.File]::Replace($temp,$configPath,[NullString]::Value)
     $temp = $null
     MarchSignal reload
     $after = Assert-LifecycleRuntime $target
