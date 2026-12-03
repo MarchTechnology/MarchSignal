@@ -111,3 +111,5 @@
 - D058: accept M4-C2-A cache inventory; pnpm 12.7.0 LKG and 12.6.0 alternate both have extensionless declared bins. Identify actual entrypoint format and package layout read-only before choosing prompt instrumentation. Do not infer JS runtime from Corepack launcher or absence of dispatcher markers.
 
 - D059: accept M4-C2-B1; cached pnpm versions include native executable candidates. Inspect exact dispatch source and PE identity before selecting diagnostic; native file presence alone does not prove execution. No npm preload reuse, vendor modifications or persistent pnpm integration without evidence.
+
+- D060: accept M4-C2-B2 source/PE evidence; pnpm wrapper spawns native executable with inherited stdio, so spawn lifecycle is not prompt lifecycle. Run M4-C3-A fixed version dispatch proof in private cache and explicit child Node process, no npm preload reuse or automatic prompt notifications. Native prompt feasibility remains open.
