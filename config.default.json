@@ -1,0 +1,8 @@
+{
+  "Enabled": true,
+  "MinimumSeconds": 5,
+  "GitEnabled": true,
+  "ReminderSeconds": 60,
+  "ShowCommandLine": false,
+  "ShowGitQuestion": false
+}

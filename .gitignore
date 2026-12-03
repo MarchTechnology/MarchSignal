@@ -1,0 +1,10 @@
+config.json
+source-repo.txt
+backups/
+sessions/
+*.log
+*.tmp
+*.exe
+*.dll
+*.zip
+local-jobs/
