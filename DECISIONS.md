@@ -69,3 +69,5 @@
 - D037: accept actual rollback round trip and rc.2 restart. For npx, establish literal argument parity using exact stock shim in disposable fixtures before any automatic interception; do not assume generic function forwarding preserves stock reparse semantics. No vendor edits or persistent changes at this gate.
 
 - D038: accept npx literal parity 8/8; validate real runtime at the original shim's native boundary through a temporary vendor-derived copy and scoped alias. Preserve original prefix selection and fallback, no profile/vendor edits or arbitrary user invocation evaluation. Automatic persistent deployment remains separate.
+
+- D039: accept temporary npx Accept/Yes runtime contracts; N06 reported pass pending raw log. Retain shared foreground safety gate. Evaluate public post-command lookup API using disposable stock-derived argv fixtures before any persistent npx routing, rather than fixed alias or generic argument replay. Refuse existing lookup handlers; no production hook enabled.
