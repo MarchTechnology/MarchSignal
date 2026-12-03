@@ -109,3 +109,5 @@
 - D057: accept M4-C1 read-only inventory; primary pnpm/pnpx shims are Corepack 0.36.0, standalone secondary. Audit cache and project selection candidates separately before prompt instrumentation. No pnpm execution or persistent integration yet.
 
 - D058: accept M4-C2-A cache inventory; pnpm 12.7.0 LKG and 12.6.0 alternate both have extensionless declared bins. Identify actual entrypoint format and package layout read-only before choosing prompt instrumentation. Do not infer JS runtime from Corepack launcher or absence of dispatcher markers.
+
+- D059: accept M4-C2-B1; cached pnpm versions include native executable candidates. Inspect exact dispatch source and PE identity before selecting diagnostic; native file presence alone does not prove execution. No npm preload reuse, vendor modifications or persistent pnpm integration without evidence.
