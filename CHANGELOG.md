@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0-rc.2 (experimental)
+
+- Optional hash-gated persistent npm profile integration, preserving native and MarchJson branches. Tested installed acceptance 15/15 PASS.
+- Actual MarchJson/native regression and rollback preflight added as local tests; automatic npx and shared foreground reliability remain open.
+
 ## 1.3.0-rc.1 (experimental)
 
 - Explicit cooperative npm/npx native launch adapter, exact-version and fingerprint gates, isolated per-invocation context, existing interaction monitor reuse and metadata-only lifecycle logging. No automatic launcher replacement.

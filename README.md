@@ -8,6 +8,8 @@ Version 1.2.0 contains the locally accepted 1.2.0-rc.1 runtime: automatic Read-H
 
 Candidate branch v1.3.0-rc.1 (not released): explicit cooperative `Invoke-MarchSignalNpm -NodeExe <absolute node.exe> -CliPath <absolute npm/npx CLI> -ArgumentList <array>` for exact tested npm exec/npx versions. Existing launchers are not replaced. Explicit adapter runtime acceptance 18/18 passed on the tested Windows environment; launcher wiring, rollback and shared foreground reliability gates remain open. Stable remains v1.2.0.
 
+Candidate v1.3.0-rc.2: optional hash-gated npm profile integration using `Install.ps1 -NpmProfileBodySHA256 <audited hash>`. Persistent acceptance 15/15 PASS on the tested profile. Default install does not edit the npm function. Automatic npx, actual MarchJson regression, rollback and shared foreground reliability remain pending. Stable is v1.2.0.
+
 ## Requirements
 
 - Windows, PowerShell 7 with a visible ConsoleHost window, BurntToast 1.1.0 (the tested version), and Oh My Posh for the completion hook.

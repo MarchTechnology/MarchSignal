@@ -59,3 +59,5 @@
 - D032: temporary profile candidate routes correctly, but verification in same Function provider scope failed. Use lexical child-scope declaration and natural unwind, then verify original hash/options and preserve exit; regression test normal/exception paths. No claim of acceptance until full probe passes.
 
 - D033: accept temporary npm runtime/identity; preserve focus guards after CORE_WINDOW timeout. Explicit hash-gated profile opt-in with preview and installer backup; no default custom launcher replacement. Foreground and rollback remain separate gates.
+
+- D034: accept persistent npm rc.2 15/15. Verify actual MarchJson/native reference output and exits using isolated offline project and existing whitelist, without modifying registry/profile. Require read-only rollback preflight before actual restore; retain shared foreground gate.
