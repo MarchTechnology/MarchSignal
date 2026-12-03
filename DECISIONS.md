@@ -61,3 +61,5 @@
 - D033: accept temporary npm runtime/identity; preserve focus guards after CORE_WINDOW timeout. Explicit hash-gated profile opt-in with preview and installer backup; no default custom launcher replacement. Foreground and rollback remain separate gates.
 
 - D034: accept persistent npm rc.2 15/15. Verify actual MarchJson/native reference output and exits using isolated offline project and existing whitelist, without modifying registry/profile. Require read-only rollback preflight before actual restore; retain shared foreground gate.
+
+- D035: accept actual MarchJson regression; correct rollback preflight to compare package files to their pinned installation commits, including expected README change. Require exact shared user-file equality and reject unexplained differences before restoring.
