@@ -1,6 +1,9 @@
 # M4-C3-B: native prompt ground truth, manual observation only; no prompt hook.
 [CmdletBinding()]
-param()
+param(
+    [switch]$SkipEmptyControl,
+    [ValidateRange(30,600)][int]$InteractiveTimeoutSeconds = 300
+)
 $ErrorActionPreference = 'Stop'
 $oldExit = $global:LASTEXITCODE
 $work = $null
@@ -76,6 +79,7 @@ try {
         $psi.Environment['XDG_DATA_HOME'] = Join-Path $work 'xdg-data'
         $psi.Environment['XDG_CACHE_HOME'] = Join-Path $work 'xdg-cache'
         $psi.Environment['XDG_STATE_HOME'] = Join-Path $work 'xdg-state'
+        $psi.Environment['pnpm_config_state_dir'] = Join-Path $work 'state'
         $psi.Environment['COREPACK_HOME'] = Join-Path $work 'corepack'
         $psi.Environment['COREPACK_ENABLE_NETWORK'] = '0'
         $psi.Environment['npm_config_userconfig'] = $userConfig
@@ -86,6 +90,8 @@ try {
         $p = [Diagnostics.Process]::new()
         $p.StartInfo = $psi
         $started = $false
+        $timedOut = $false
+        $timer = [Diagnostics.Stopwatch]::StartNew()
         try {
             $started = $p.Start()
             if (-not $started) { throw 'Fixture process failed to start.' }
@@ -97,11 +103,12 @@ try {
             if (-not $p.WaitForExit($TimeoutMs)) {
                 $p.Kill($true)
                 $p.WaitForExit()
-                throw 'Fixture command timed out.'
+                $timedOut = $true
+                if (-not $Interactive) { throw 'Noninteractive fixture command timed out.' }
             }
             $stdout = if (-not $Interactive) { $outTask.GetAwaiter().GetResult().Trim() } else { $null }
             $stderr = if (-not $Interactive) { $errTask.GetAwaiter().GetResult().Trim() } else { $null }
-            [pscustomobject]@{ Arguments=$Arguments; ExitCode=$p.ExitCode; Stdout=$stdout; Stderr=$stderr; Interactive=[bool]$Interactive }
+            [pscustomobject]@{ Arguments=$Arguments; ExitCode=$p.ExitCode; Stdout=$stdout; Stderr=$stderr; Interactive=[bool]$Interactive; TimedOut=$timedOut; ElapsedMs=$timer.ElapsedMilliseconds }
         } finally {
             if ($started -and -not $p.HasExited) {
                 $p.Kill($true)
@@ -139,20 +146,24 @@ try {
         if ($dir -eq $pending) { $meta['dependencies'] = @{ 'marchsignal-local-build-probe'='file:../fixture.tgz' } }
         [IO.File]::WriteAllText((Join-Path $dir 'package.json'),($meta | ConvertTo-Json -Compress))
         # Empty allowBuilds approves no dependency. All settings are disposable.
-        $yaml = @('packages: []','allowBuilds: {}','strictDepBuilds: false','storeDir: ../store','cacheDir: ../cache','stateDir: ../state','verifyStoreIntegrity: true')
+        $yaml = @('packages: []','allowBuilds: {}','strictDepBuilds: false','storeDir: ../store','cacheDir: ../cache','verifyStoreIntegrity: true')
         [IO.File]::WriteAllLines((Join-Path $dir 'pnpm-workspace.yaml'),[string[]]$yaml)
     }
     $version = Invoke-FixtureNative -Directory $empty -Arguments @('--version')
     if ($version.ExitCode -ne 0 -or $version.Stdout -cne '12.7.0') { throw 'Private native version mismatch.' }
     $version | ConvertTo-Json
-    Write-Host '=== B01: Empty control setup ==='
-    $emptyInstall = Invoke-FixtureNative -Directory $empty -Arguments @('install','--offline','--no-frozen-lockfile')
-    $emptyInstall | ConvertTo-Json
-    if ($emptyInstall.ExitCode -ne 0) { throw 'Empty fixture install failed.' }
-    Write-Host 'B01: approve-builds with no pending package. Do not type anything.'
-    $control = Invoke-FixtureNative -Directory $empty -Arguments @('approve-builds') -Interactive -TimeoutMs 15000
-    $control | ConvertTo-Json
-    if ($control.ExitCode -ne 0) { throw 'Empty approval control failed.' }
+    if ($SkipEmptyControl) {
+        Write-Host 'SKIP: B01 previously accepted; retrying pending fixture only.'
+    } else {
+        Write-Host '=== B01: Empty control setup ==='
+        $emptyInstall = Invoke-FixtureNative -Directory $empty -Arguments @('install','--offline','--no-frozen-lockfile')
+        $emptyInstall | ConvertTo-Json
+        if ($emptyInstall.ExitCode -ne 0) { throw 'Empty fixture install failed.' }
+        Write-Host 'B01: approve-builds with no pending package. Do not type anything.'
+        $control = Invoke-FixtureNative -Directory $empty -Arguments @('approve-builds') -Interactive -TimeoutMs 15000
+        $control | ConvertTo-Json
+        if ($control.TimedOut -or $control.ExitCode -ne 0) { throw 'Empty approval control failed.' }
+    }
 
     Write-Host '=== B02: Prepare blocked local build ==='
     $install = Invoke-FixtureNative -Directory $pending -Arguments @('install','--offline','--no-frozen-lockfile')
@@ -166,9 +177,13 @@ try {
     Write-Host 'PASS: Blocked local build candidate verified; no lifecycle script ran.'
     Write-Host '=== B03: Native approval prompt (manual ground truth) ==='
     Write-Host 'Do not select any package. If a picker appears, leave all unchecked and press Enter; decline any further confirmation. Never approve.' -ForegroundColor Yellow
-    Write-Host 'Observe whether a real prompt appears. Timeout: 120 seconds. No automatic detection.'
-    $interactive = Invoke-FixtureNative -Directory $pending -Arguments @('approve-builds') -Interactive -TimeoutMs 120000
+    Write-Host "Click the terminal if necessary and press Enter with no selection. Timeout: $InteractiveTimeoutSeconds seconds. No automatic detection."
+    Write-Host 'If a further yes/no question appears, explicitly decline it. Do not use Space or approve any package.'
+    $interactive = Invoke-FixtureNative -Directory $pending -Arguments @('approve-builds') -Interactive -TimeoutMs ($InteractiveTimeoutSeconds * 1000)
     $interactive | ConvertTo-Json
+    if ($interactive.TimedOut) {
+        Write-Warning 'Interactive case timed out; child terminated. Continuing post-run audit, not accepting prompt completion.'
+    }
     if ([IO.File]::Exists($marker)) { throw 'Unexpected synthetic build script execution.' }
     $policy = Get-Content -LiteralPath (Join-Path $pending 'pnpm-workspace.yaml') -Raw
     $policy | Out-Host
@@ -193,7 +208,12 @@ try {
     $integrity | ConvertTo-Json
     if ($integrity.PSObject.Properties.Value -contains $false) { throw 'Existing runtime integrity failed.' }
     Remove-Item -LiteralPath $work -Recurse -Force
+    if (Test-Path -LiteralPath $work) { throw 'Temporary fixture cleanup failed.' }
     $work = $null
+    Write-Host 'PASS: Post-run fixture integrity and cleanup.'
+    if ($interactive.TimedOut -or $interactive.ExitCode -ne 0) {
+        throw 'Interactive completion not accepted; integrity and cleanup were verified separately.'
+    }
     Write-Host 'PASS: Native prompt fixture completed and cleaned up. Manual prompt evidence required; automatic detection not tested.'
 } finally {
     if ($work -and [IO.Directory]::Exists($work)) { Remove-Item -LiteralPath $work -Recurse -Force }
