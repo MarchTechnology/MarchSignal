@@ -117,3 +117,5 @@
 - D061: accept M4-C3-A 13/13, six fixed native version executions; spawn lifecycle is not prompt lifecycle. M4-C3-B uses private synthetic offline blocked-build fixture and manual prompt ground truth, never automatically approves builds. Native notification integration remains conditional on reliable supported prompt evidence; no vendor modifications or global hook.
 
 - D062: accept M4-C3-B partial 8/12; actual native picker appears, but timeout prevents accepting decline and final integrity. Correct ignored stateDir fixture setting and timeout evidence handling, retry pending case only. Do not infer user-input failure or automatic detection from timeout; no vendor/global changes.
+
+- D063: accept M4-C3-B 12/12 from combined initial and retry evidence; native prompt and explicit decline established. Explore read-only shared console input-mode telemetry as M4-C3-C, not a reliable prompt classifier. No automatic notifications unless independent positive/negative evidence supports a bounded mechanism; no mode mutation, input capture or vendor modifications.
