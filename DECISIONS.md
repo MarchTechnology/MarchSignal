@@ -65,3 +65,5 @@
 - D035: accept actual MarchJson regression; correct rollback preflight to compare package files to their pinned installation commits, including expected README change. Require exact shared user-file equality and reject unexplained differences before restoring.
 
 - D036: accept pinned rollback preflight. Perform actual rollback round trip with independent verified rc.2 snapshot and recovery in finally; require byte-exact profile/package restoration and removal of rc.2-only files. Do not conflate disk restoration with rc.1 runtime startup. Preserve recovery snapshot.
+
+- D037: accept actual rollback round trip and rc.2 restart. For npx, establish literal argument parity using exact stock shim in disposable fixtures before any automatic interception; do not assume generic function forwarding preserves stock reparse semantics. No vendor edits or persistent changes at this gate.
