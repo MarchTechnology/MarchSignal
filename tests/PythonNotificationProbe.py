@@ -56,6 +56,8 @@ def main():
 
     print("Synthetic token only: marchsignal-test. Do not use a real password.", flush=True)
     print("When the prompt appears, switch to Notepad, click INTERACTION to return, then type the token manually.", flush=True)
+    if args.case == "Getpass":
+        print("After focus returns, release all keys, then type the exact synthetic token once, without pasting or extra spaces.", flush=True)
     try:
         setattr(module, name, wrapped)
         with warnings.catch_warnings():
@@ -65,9 +67,16 @@ def main():
             del value
     finally:
         setattr(module, name, original)
-    if not matched or getattr(module, name) is not original:
-        raise RuntimeError("Fixture input outcome or restoration failed")
-    print(json.dumps({"Case": args.case, "Outcome": "MATCH", "OriginalRestored": True}), flush=True)
+    restored = getattr(module, name) is original
+    # Report independent metadata even on mismatch; never disclose the value,
+    # its length, individual characters, or a hash of the hidden input.
+    print(json.dumps({"Case": args.case,
+                      "Outcome": "MATCH" if matched else "MISMATCH",
+                      "OriginalRestored": restored}), flush=True)
+    if not restored:
+        raise RuntimeError("Fixture original callable restoration failed")
+    if not matched:
+        raise RuntimeError("Synthetic token did not match; no input contents logged")
     print("PASS: Synthetic Python input completed.", flush=True)
 
 
