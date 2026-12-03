@@ -4,7 +4,7 @@
 
 - Add opt-in `Invoke-MarchSignalInteraction` for caller-declared scopes, independent `InteractionEnabled` configuration, neutral INTERACTION notifications and nested-scope coalescing.
 - Support monitoring around native confirmation, mandatory binding and direct host calls without replacing the host or modifying native answers. Generic automatic prompt detection is deferred; a scope can notify even if there is no actual prompt.
-- Candidate local acceptance: M3-B 10/10, M3-C 17/17, M3-D 9/9. Cross-process routing, receiver failover, secure/masked Read-Host and cancellation verified. Final version label/installation check and smoke tests passed; tag publication pending.
+- Candidate local acceptance: M3-B 10/10, M3-C 17/17, M3-D 9/9. Cross-process routing, receiver failover, secure/masked Read-Host and cancellation verified. Final version label/installation check and smoke tests passed; annotated v1.2.0 tag published.
 - Preserve the existing installer and MTA transport/focus algorithm. Restart every console after updating. Local-first validation; no hosted Actions required.
 
 ## 1.2.0-rc.1 (experimental)

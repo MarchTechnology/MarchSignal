@@ -5,7 +5,7 @@
 | M0 | MarchNotify 1.0.2 completion, Git interaction, direct callback, multi-window routing, failover, cleanup | Runtime PASS on original name |
 | M1 | MarchSignal repository bootstrap, namespace migration, Git updater, installer and rollback | Nine primary acceptance checks and shared installer rollback PASS |
 | M2 | Read-Host ordinary, secure and masked input, reminders, cancellation and regression | Complete: v1.1.0 local acceptance PASS and annotated tag published |
-| M3 | PowerShell confirmation and mandatory parameters | M3-A boundaries verified; M3-B/C/D and v1.2.0 final acceptance PASS; tag pending; generic detection deferred |
+| M3 | PowerShell confirmation and mandatory parameters | Complete for explicit scopes: v1.2.0 local acceptance PASS and tag published; generic detection deferred |
 | M4 | npm/pnpm, SSH, Python and other CLI interaction | Planned; per-application detection, not universal |
 | M5 | Update availability notification | Requested; implement after planned interaction features are stable |
 
@@ -104,3 +104,7 @@ Operator tested main commit 2cc0c1383166e820a6e516cbce7f01b3f32d6396: clean chec
 ### Planned update availability notification (operator request)
 
 After planned interaction work is stable, add a non-installing update check and a concise terminal notice when a newer published stable semantic version is available. Proposed design: query the fixed official MarchTechnology/MarchSignal Git tag source (annotated tags supported; ignore prereleases, compare numeric version components, never treat a docs-only commit as a new release). Run a bounded check outside the prompt/startup critical path, with per-user cache and cross-session throttling (proposed 24-hour cadence, shorter bounded failure retry), no repeated notices on every prompt, no automatic install/pull/branch switch, no GitHub Actions or persistent scheduler. A later prompt or shell startup can display cached results; optional manual check command and independently configurable notification toggle. Keep the existing explicit updater's origin/clean-tree/branch safeguards; decide whether stable-tag installation support is needed before advertising update commands. Distinguish installed runtime version from checkout HEAD. Offline/error results are not 'up to date'. No credentials or command/input content transmitted. Test semantic ordering, prerelease exclusion, annotated tags, offline/timeouts, cache concurrency, disabled behavior, and no startup delay or notification duplication. Exact cadence/UI and command names are proposed, not implemented.
+
+### v1.2.0 tag publication — 2026-12-03
+
+Operator Git output confirms creation and successful push of annotated v1.2.0 tag on db15c67195bf49445043d593f01357a3fca5d1fd. M3 explicit scopes closed; generic automatic host detection deferred. No separate GitHub Release object asserted. Stable runtime unchanged. M4 begins on feat/cli-interaction; M5 update notices remain planned after interaction work stabilizes.

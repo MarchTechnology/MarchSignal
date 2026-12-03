@@ -4,7 +4,7 @@ Product: MarchSignal (formerly MarchNotify). Repository: MarchTechnology/MarchSi
 
 Original evidence: stable installer smoke tests 3/3, all foreground activations verified, 17–31 ms; rc.2 direct .NET callback 5/5, including a Git retry while all sessions were blocked. rc.1 cold start 5/5. Prior URI handlers failed foreground activation; they are retired. PowerShell scriptblock event callbacks could be delayed while native commands blocked the runspace.
 
-Current phase: v1.2.0 final local acceptance complete on main (tested 2cc0c13); annotated tag publication pending. M3 explicit scopes complete; generic automatic detection deferred. M4 application-specific interaction feasibility next. Operator requested update availability notices after planned features are stable; tracked as M5, no implementation yet. Local-first validation, Actions manual-only.
+Current phase: v1.2.0 stable, annotated tag published on db15c67. M3 explicit scopes complete; generic host prompt detection deferred. M4 application-specific CLI feasibility on feat/cli-interaction; M5 update availability notices requested after stabilization. Local-first validation, Actions manual-only.
 
 On feat/read-host: candidate 1.1.0-rc.1 adds the native Read-Host proxy and isolated lifetime monitor. No Windows runtime result for this candidate yet.
 
