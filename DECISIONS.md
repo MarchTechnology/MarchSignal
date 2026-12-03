@@ -25,3 +25,5 @@
 - D015: use a version/fingerprint-gated, explicitly launched diagnostic npm process to test a specific library promise boundary. Not a production hook or generic detector; preserve existing node/npm functions. No global environment change, no actual third-party package download. Require positive/negative controls and native semantics before any integration.
 
 - D016: M4-B1 exact npm promise-boundary diagnostic accepted (4/4). Reuse stable scope monitor via an isolated parent runspace for M4-B2; no installed changes. Bridge metadata only, no auto-answers, no global preloads. A successful test bridge is not a production npm integration.
+
+- D017: accept M4-B2 bridge on exact fixture; separate launcher compatibility from event lifecycle hardening. Validate sequential trace state and preserve existing user functions before choosing any production launch path. No automatic interception claim, no installed changes. Reject overlapping events and malformed/replayed traces in the diagnostic.

@@ -8,6 +8,9 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $monitor = $null
+$monitorEventId = 0
+$previousLines = @()
+$activeAtExit = 0
 $starts = 0
 $stops = 0
 $beginCount = 0
@@ -16,6 +19,7 @@ $monitorIds = [System.Collections.Generic.List[string]]::new()
 $errorType = $null
 $stopReason = 'ParentFinished'
 try {
+    . (Join-Path $PSScriptRoot 'NpmProbeTraceState.ps1')
     . (Join-Path $InstalledRoot 'Interaction.ps1')
     . (Join-Path $InstalledRoot 'ReadHost.ps1')
     $global:MarchSignalRoot = $InstalledRoot
@@ -33,38 +37,27 @@ try {
             } catch [IO.IOException] {}
         }
         if ($null -ne $snapshot) {
-            $lines = $snapshot -split "\r?\n"
-            $events = @()
-            for ($i=0; $i -lt $lines.Count-1; $i++) {
-                if ($lines[$i]) { $events += ConvertFrom-Json -InputObject $lines[$i] -AsHashtable }
+            $state = Get-NpmProbeTraceState -Snapshot $snapshot -PreviousLines $previousLines
+            $previousLines = $state.Lines
+            $beginCount = $state.BeginCount
+            $endCount = $state.EndCount
+            $activeAtExit = $state.ActiveId
+            $transition = Get-NpmProbeMonitorTransition -MonitorId $monitorEventId -ActiveId $state.ActiveId -ParentFinished $StopSignal.IsSet
+            if ($transition.Stop) {
+                Stop-MarchSignalReadHostMonitor -Monitor $monitor
+                $monitor = $null
+                $monitorEventId = 0
+                $stops++
             }
-            if ($events.Count -gt 3) { throw 'Unexpected fixture event count.' }
-            if ($events.Count -gt 0) {
-                $first = $events[0]
-                if ($first.event -cne 'READY' -or $first.id -ne 0 -or $first.pid -le 0) { throw 'Invalid READY record.' }
-                if ($events.Count -gt 1) {
-                    $second = $events[1]
-                    if ($second.event -cne 'BEGIN' -or $second.id -ne 1 -or $second.pid -ne $first.pid) { throw 'Invalid BEGIN record.' }
-                    $beginCount = 1
-                }
-                if ($events.Count -gt 2) {
-                    $third = $events[2]
-                    if ($third.event -cne 'END' -or $third.id -ne 1 -or $third.pid -ne $first.pid) { throw 'Invalid END record.' }
-                    $endCount = 1
-                }
-                # Do not create a late monitor for a completed prompt.
-                if ($beginCount -eq 1 -and $endCount -eq 0 -and -not $StopSignal.IsSet -and $starts -eq 0) {
-                    $monitor = Start-MarchSignalReadHostMonitor -Kind Interaction
-                    if ($null -eq $monitor) { throw 'Stable monitor did not initialize.' }
-                    $starts++
-                    $monitorIds.Add([string]$monitor.Id)
-                }
-                if ($endCount -eq 1 -and $null -ne $monitor) {
-                    Stop-MarchSignalReadHostMonitor -Monitor $monitor
-                    $monitor = $null
-                    $stops++
-                }
+            if ($transition.StartId -ne 0 -and -not $StopSignal.IsSet) {
+                $monitor = Start-MarchSignalReadHostMonitor -Kind Interaction
+                if ($null -eq $monitor) { throw 'Stable monitor did not initialize.' }
+                $monitorEventId = $transition.StartId
+                $starts++
+                $monitorIds.Add([string]$monitor.Id)
             }
+        } elseif ($previousLines.Count -gt 0 -and -not [IO.File]::Exists($TracePath)) {
+            throw 'Observed trace disappeared.'
         }
         if ($StopSignal.IsSet) { break }
         $null = $StopSignal.Wait(50)
@@ -81,6 +74,7 @@ try {
 [pscustomobject]@{
     BeginCount = $beginCount
     EndCount = $endCount
+    ActiveAtExit = $activeAtExit
     MonitorStarts = $starts
     MonitorStops = $stops
     MonitorIds = @($monitorIds.ToArray())
