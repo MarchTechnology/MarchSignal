@@ -47,3 +47,5 @@
 - D026: source contracts at 91db3b2 PASS. Wire explicit candidate adapter and lifecycle metadata into installer with optional file tracking and version 1.3.0-rc.1; no custom command replacement. Fix overly restrictive stack formatter assumption, validate exact caller on Windows. Require installer rollback and separate foreground acceptance before promotion.
 
 - D027: accept installed rc.1 runtime 18/18 for explicit adapter. Preserve prior focus failures; audit actual stock shim fingerprints, prefix selection and argument mode before cooperative launcher changes. Never silently bypass global-prefix selection or replace existing JSON-aware functions/vendor shims. No installer changes at this gate.
+
+- D028: avoid assigning to PowerShell automatic Matches variable in launcher audit; require Boolean JSON contract on actual audit output before launcher integration. Diagnostic-only fix.

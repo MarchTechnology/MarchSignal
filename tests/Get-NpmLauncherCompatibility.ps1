@@ -33,13 +33,13 @@ function Get-ShimCompatibility([string]$Name,[string]$ExpectedHash,[string]$Entr
     $bundled = Join-Path $npmRoot "bin\$EntryName"
     $shimHash = Get-NormalizedGitBlobHash $shim
     $prefixHash = Get-NormalizedGitBlobHash $prefixHelper
-    $matches = $shimHash -ceq $ExpectedHash
-    $prefixMatches = $prefixHash -ceq 'b0b0ace6a92ab96a53f0f97288bc2883cfbbf8ef'
+    $shimMatchesUpstream = [bool]($shimHash -ceq $ExpectedHash)
+    $prefixMatches = [bool]($prefixHash -ceq 'b0b0ace6a92ab96a53f0f97288bc2883cfbbf8ef')
     $nodeVersion = if (Test-Path -LiteralPath $node -PathType Leaf) { (Get-Item -LiteralPath $node).VersionInfo.ProductVersion } else { $null }
     $prefixStatus = 'NotRun'
     $selectedKind = $null
     $selectedVersion = $null
-    if ($matches -and $prefixMatches -and $nodeVersion -match '^v?24\.21\.0(?:\.0)?$' -and
+    if ($shimMatchesUpstream -and $prefixMatches -and $nodeVersion -match '^v?24\.21\.0(?:\.0)?$' -and
         -not (Test-Path -LiteralPath 'Env:NODE_OPTIONS') -and (Test-Path -LiteralPath $bundled -PathType Leaf)) {
         $oldExit = $global:LASTEXITCODE
         try {
@@ -67,7 +67,7 @@ function Get-ShimCompatibility([string]$Name,[string]$ExpectedHash,[string]$Entr
     }
     [pscustomobject]@{
         Shim=$Name; Resolved=$true; Type=[string]$command.CommandType
-        NormalizedGitBlobHash=$shimHash; MatchesUpstream11190=$matches
+        NormalizedGitBlobHash=$shimHash; MatchesUpstream11190=$shimMatchesUpstream
         PrefixHelperHash=$prefixHash; PrefixHelperMatchesUpstream=$prefixMatches
         NodeProductVersion=$nodeVersion; PrefixResolution=$prefixStatus
         SelectedEntryKind=$selectedKind; SelectedNpmVersion=$selectedVersion
