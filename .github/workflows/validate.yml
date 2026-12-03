@@ -1,0 +1,20 @@
+name: Source validation
+on:
+  push:
+    branches: [main, 'feat/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate PowerShell and compile native callback
+        shell: pwsh
+        run: ./tests/Test-Source.ps1
+      - name: Validate Git shell hook
+        shell: bash
+        run: sh -n git-ask-yesno.sh
