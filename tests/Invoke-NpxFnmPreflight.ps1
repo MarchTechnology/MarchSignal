@@ -22,6 +22,9 @@ $work=Join-Path ([IO.Path]::GetTempPath()) ('MarchSignal-npx-preflight-'+[guid]:
 $oldPath=$env:PATH
 $registration=$null
 function Select-TestNode([string]$Version) {
+    if ([string]::IsNullOrWhiteSpace($env:FNM_MULTISHELL_PATH) -or
+        [IO.Path]::GetFullPath($env:FNM_MULTISHELL_PATH) -ine $childRoot -or
+        $childRoot -ieq $parentRoot) { throw 'FNM child isolation lost before switch.' }
     & $fnm use $Version | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "FNM use failed: $Version" }
     $actual=(& (Join-Path $env:FNM_MULTISHELL_PATH 'node.exe') --version)
@@ -67,7 +70,13 @@ try {
     $env:PATH=($oldPath.Split([IO.Path]::PathSeparator) | Where-Object {
         $_.TrimEnd('\') -ine $parentRoot.TrimEnd('\')
     }) -join [IO.Path]::PathSeparator
-    [Environment]::SetEnvironmentVariable('FNM_MULTISHELL_PATH',$null,'Process')
+    # PowerShell 7.5+ can bind $null to an empty string in the .NET setter.
+    # fnm's clap option requires absence, not an empty environment value.
+    Remove-Item -LiteralPath Env:FNM_MULTISHELL_PATH -ErrorAction Stop
+    if (Test-Path -LiteralPath Env:FNM_MULTISHELL_PATH) {
+        throw 'Inherited FNM multishell variable was not removed.'
+    }
+    Write-Host 'PASS: Inherited FNM multishell variable removed in child process.'
     $setup=@(& $fnm env --shell powershell)
     if ($LASTEXITCODE -ne 0 -or -not $setup.Count) { throw 'FNM env failed.' }
     # fnm's own local PowerShell initialization output, not downloaded code.
@@ -76,6 +85,7 @@ try {
     $childRoot=[IO.Path]::GetFullPath($env:FNM_MULTISHELL_PATH)
     if ($childRoot -ieq $parentRoot -or
         [IO.Path]::GetDirectoryName($childRoot) -ine [IO.Path]::GetDirectoryName($parentRoot)) { throw 'FNM isolation check failed before switching.' }
+    Write-Host "PASS: Separate FNM multishell: $childRoot"
     $original=Select-TestNode $ExpectedVersion
     $candidatePath=Join-Path $work 'npx-candidate.ps1'
     New-MarchSignalNpxRuntimeCandidate -ShimPath $original.Path -Destination $candidatePath
