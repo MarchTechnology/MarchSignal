@@ -91,3 +91,5 @@
 - D048: accept rc.3 source/disposable lifecycle evidence; proceed with local install default-off, preserve existing profile and config bytes and retain installer backup. Add installed persistent npx probe mode, separate actual persistent runtime and rollback acceptance. No npm profile repatching, stable promotion or hosted Actions.
 
 - D049: accept rc.3 installation/default-off 15/15 and verified rc.2 rollback backup; proceed with explicit npx opt-in and installed runtime tests, without reinstalling or altering custom profile/vendor. Startup persistence and rollback remain separate gates.
+
+- D050: accept installed opt-in and seven distinct persistent runtime scenarios, retain operator 20/20 but reconcile transcript coverage to 19/20 because P04 repeated and P05 absent. Run only P05 before lifecycle/startup/rollback; do not treat redirect count alone as scenario coverage. No runtime changes.
