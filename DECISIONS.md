@@ -23,3 +23,5 @@
 - D014: M4 begins with local CLI inventory and application-specific feasibility. No generic stdin/stdout interception, automatic answers, global NODE_OPTIONS, or modification of package-manager installations. Require evidence of actual prompt lifecycle, native semantics and negative controls before automatic integration; unsupported apps remain documented. M5 update notices deferred until stable.
 
 - D015: use a version/fingerprint-gated, explicitly launched diagnostic npm process to test a specific library promise boundary. Not a production hook or generic detector; preserve existing node/npm functions. No global environment change, no actual third-party package download. Require positive/negative controls and native semantics before any integration.
+
+- D016: M4-B1 exact npm promise-boundary diagnostic accepted (4/4). Reuse stable scope monitor via an isolated parent runspace for M4-B2; no installed changes. Bridge metadata only, no auto-answers, no global preloads. A successful test bridge is not a production npm integration.

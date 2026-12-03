@@ -25,7 +25,10 @@ const actual = req('read');
 if (typeof actual.read !== 'function' || !require.cache[resolved]) throw new Error('Unexpected read export');
 let sequence = 0;
 function record(event, id) {
-  fs.appendFileSync(trace, JSON.stringify({ event, id, pid: process.pid, utc: new Date().toISOString() }) + '\n');
+  // Trace failures must not alter the native answer or rejection.
+  // Missing records fail diagnostic acceptance.
+  try { fs.appendFileSync(trace, JSON.stringify({ event, id, pid: process.pid, utc: new Date().toISOString() }) + '\n'); }
+  catch { /* fail open for the native operation */ }
 }
 record('READY', 0);
 require.cache[resolved].exports = {

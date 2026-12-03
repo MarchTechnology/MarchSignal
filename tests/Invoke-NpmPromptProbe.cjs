@@ -4,8 +4,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const [root, mode] = process.argv.slice(2);
-if (!root || !['BaselineDecline','Decline','No','Yes'].includes(mode)) throw new Error('Invalid probe mode');
+const [root, mode, bridgeTrace] = process.argv.slice(2);
+if (!root || !['BaselineDecline','Decline','No','Yes','Accept'].includes(mode)) throw new Error('Invalid probe mode');
 if (process.platform !== 'win32' || !process.stdin.isTTY || !process.stdout.isTTY) throw new Error('Interactive Windows console required');
 if (process.env.NODE_OPTIONS || process.env.CI) throw new Error('Expected no NODE_OPTIONS or CI for this probe');
 const cli = path.join(root, 'bin', 'npm-cli.js');
@@ -20,7 +20,7 @@ const userconfig = path.join(work,'user.npmrc');
 const globalconfig = path.join(work,'global.npmrc');
 const fixture = path.join(work,'fixture');
 const cwd = path.join(work,'project');
-const trace = path.join(work,'trace.jsonl');
+const trace = bridgeTrace ? path.resolve(bridgeTrace) : path.join(work,'trace.jsonl');
 const common = [
   '--offline','--ignore-scripts','--no-audit','--no-fund','--no-update-notifier',
   '--userconfig='+userconfig,'--globalconfig='+globalconfig,
@@ -47,15 +47,15 @@ try {
   const childEnv = instrumented ? {...env,MARCHSIGNAL_PROBE_NPM_ROOT:root,MARCHSIGNAL_PROBE_TRACE:trace} : env;
   const choice = mode === 'No' ? ['--no'] : mode === 'Yes' ? ['--yes'] : [];
   console.log('Probe '+mode+' | Node '+process.version+' | npm '+meta.version);
-  if (mode.endsWith('Decline')) console.log('At native confirmation, type n. No notification is expected in this diagnostic.');
+  if (mode.endsWith('Decline') || mode === 'Accept') console.log('At native confirmation, type '+(mode==='Accept'?'y':'n')+'. '+(bridgeTrace?'Switch away and click INTERACTION before answering.':'No notification is expected in this diagnostic.'));
   const result = run([...args,...common,'exec',...choice,'--package='+tar,'--call=echo MARCHSIGNAL_FIXTURE_EXECUTED'],childEnv);
   const events = fs.existsSync(trace) ? fs.readFileSync(trace,'utf8').trim().split(/\r?\n/).filter(Boolean).map(JSON.parse) : [];
   const count = e => events.filter(x=>x.event===e).length;
   const begin = events.filter(e=>e.event==='BEGIN');
   const end = events.filter(e=>e.event==='END');
   const paired = begin.every(e=>end.filter(x=>x.id===e.id&&x.pid===e.pid).length===1) && begin.length===end.length;
-  const expected = mode==='Decline' ? 1 : 0;
-  const expectedExit = mode==='Yes' ? result.status===0 : Number.isInteger(result.status)&&result.status!==0;
+  const expected = ['Decline','Accept'].includes(mode) ? 1 : 0;
+  const expectedExit = ['Yes','Accept'].includes(mode) ? result.status===0 : Number.isInteger(result.status)&&result.status!==0;
   const pass = expectedExit && !result.signal && count('READY')===(instrumented?1:0) && count('BEGIN')===expected && count('END')===expected && paired;
   console.log(JSON.stringify({ case:mode, node:process.version, npm:meta.version, exitCode:result.status, signal:result.signal, ready:count('READY'), begins:count('BEGIN'), ends:count('END'), paired, pass, events },null,2));
   process.exitCode = pass ? 0 : 1;
