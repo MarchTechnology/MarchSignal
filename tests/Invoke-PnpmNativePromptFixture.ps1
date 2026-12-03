@@ -2,6 +2,7 @@
 [CmdletBinding()]
 param(
     [switch]$SkipEmptyControl,
+    [switch]$ObserveConsoleMode,
     [ValidateRange(30,600)][int]$InteractiveTimeoutSeconds = 300
 )
 $ErrorActionPreference = 'Stop'
@@ -14,6 +15,32 @@ try {
         $status.Version -ne '1.3.0-rc.3' -or -not $status.NpxLookup.Active -or
         -not $status.NpmProfileCooperative -or (Test-Path Env:NODE_OPTIONS)) {
         throw 'Expected active installed rc.3 in interactive console without NODE_OPTIONS.'
+    }
+    if ($ObserveConsoleMode -and $SkipEmptyControl) { throw 'Console-mode comparison requires the empty control.' }
+    if ($ObserveConsoleMode -and -not ('MarchSignal.Diagnostics.PnpmConsoleModeProbe' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+namespace MarchSignal.Diagnostics {
+    public static class PnpmConsoleModeProbe {
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr GetStdHandle(int nStdHandle);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetConsoleMode(IntPtr handle, out uint mode);
+        public static uint ReadInputMode() {
+            IntPtr handle = GetStdHandle(-10);
+            if (handle == IntPtr.Zero || handle == new IntPtr(-1))
+                throw new InvalidOperationException("Invalid console input handle.");
+            uint mode;
+            if (!GetConsoleMode(handle, out mode))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            return mode;
+        }
+    }
+}
+'@
     }
     $registration = $global:MarchSignalNpxRegistration
     $candidate = $global:MarchSignalNpxCandidatePath
@@ -91,8 +118,24 @@ try {
         $p.StartInfo = $psi
         $started = $false
         $timedOut = $false
+        $observe = [bool]($ObserveConsoleMode -and $Interactive)
+        $modeBefore = $null
+        $modeAfter = $null
+        $modeLast = $null
+        $samples = 0
+        $readErrors = 0
+        $transitions = [Collections.Generic.List[object]]::new()
         $timer = [Diagnostics.Stopwatch]::StartNew()
         try {
+            if ($observe) {
+                $modeBefore = [MarchSignal.Diagnostics.PnpmConsoleModeProbe]::ReadInputMode()
+                $modeLast = $modeBefore
+                $transitions.Add([pscustomobject]@{
+                    AtMs=$timer.ElapsedMilliseconds; Mode=('0x{0:X8}' -f $modeBefore)
+                    LineInput=[bool]($modeBefore -band 2); EchoInput=[bool]($modeBefore -band 4)
+                    ProcessedInput=[bool]($modeBefore -band 1); VirtualTerminalInput=[bool]($modeBefore -band 512)
+                })
+            }
             $started = $p.Start()
             if (-not $started) { throw 'Fixture process failed to start.' }
             if (-not $Interactive) {
@@ -100,7 +143,33 @@ try {
                 $outTask = $p.StandardOutput.ReadToEndAsync()
                 $errTask = $p.StandardError.ReadToEndAsync()
             }
-            if (-not $p.WaitForExit($TimeoutMs)) {
+            $exited = $false
+            if ($observe) {
+                # Observe mode flags only, never read, inject, flush or change console input.
+                while ($true) {
+                    if ($p.HasExited) { $exited = $true; break }
+                    $remaining = $TimeoutMs - $timer.ElapsedMilliseconds
+                    if ($remaining -le 0) { break }
+                    try {
+                        $mode = [MarchSignal.Diagnostics.PnpmConsoleModeProbe]::ReadInputMode()
+                        $samples++
+                        if ($mode -ne $modeLast) {
+                            if ($transitions.Count -lt 256) {
+                                $transitions.Add([pscustomobject]@{
+                                    AtMs=$timer.ElapsedMilliseconds; Mode=('0x{0:X8}' -f $mode)
+                                    LineInput=[bool]($mode -band 2); EchoInput=[bool]($mode -band 4)
+                                    ProcessedInput=[bool]($mode -band 1); VirtualTerminalInput=[bool]($mode -band 512)
+                                })
+                            }
+                            $modeLast = $mode
+                        }
+                    } catch { $readErrors++ }
+                    if ($p.WaitForExit([int][Math]::Min(25,$remaining))) { $exited = $true; break }
+                }
+            } else {
+                $exited = $p.WaitForExit($TimeoutMs)
+            }
+            if (-not $exited -and -not $p.HasExited) {
                 $p.Kill($true)
                 $p.WaitForExit()
                 $timedOut = $true
@@ -108,7 +177,33 @@ try {
             }
             $stdout = if (-not $Interactive) { $outTask.GetAwaiter().GetResult().Trim() } else { $null }
             $stderr = if (-not $Interactive) { $errTask.GetAwaiter().GetResult().Trim() } else { $null }
-            [pscustomobject]@{ Arguments=$Arguments; ExitCode=$p.ExitCode; Stdout=$stdout; Stderr=$stderr; Interactive=[bool]$Interactive; TimedOut=$timedOut; ElapsedMs=$timer.ElapsedMilliseconds }
+            if ($observe) {
+                try {
+                    $modeAfter = [MarchSignal.Diagnostics.PnpmConsoleModeProbe]::ReadInputMode()
+                    if ($modeAfter -ne $modeLast -and $transitions.Count -lt 256) {
+                        $transitions.Add([pscustomobject]@{
+                            AtMs=$timer.ElapsedMilliseconds; Mode=('0x{0:X8}' -f $modeAfter)
+                            LineInput=[bool]($modeAfter -band 2); EchoInput=[bool]($modeAfter -band 4)
+                            ProcessedInput=[bool]($modeAfter -band 1); VirtualTerminalInput=[bool]($modeAfter -band 512)
+                        })
+                    }
+                } catch { $readErrors++ }
+            }
+            $telemetry = if ($observe) {
+                [pscustomobject]@{
+                    Before=('0x{0:X8}' -f $modeBefore)
+                    After=if ($null -ne $modeAfter) { '0x{0:X8}' -f $modeAfter } else { $null }
+                    Restored=($null -ne $modeAfter -and $modeAfter -eq $modeBefore)
+                    SuccessfulInFlightSamples=$samples; ReadErrors=$readErrors
+                    TransitionLimitReached=($transitions.Count -ge 256)
+                    Transitions=$transitions.ToArray()
+                }
+            } else { $null }
+            [pscustomobject]@{
+                Arguments=$Arguments; ExitCode=$p.ExitCode; Stdout=$stdout; Stderr=$stderr
+                Interactive=[bool]$Interactive; TimedOut=$timedOut; ElapsedMs=$timer.ElapsedMilliseconds
+                ConsoleMode=$telemetry
+            }
         } finally {
             if ($started -and -not $p.HasExited) {
                 $p.Kill($true)
@@ -152,16 +247,22 @@ try {
     $version = Invoke-FixtureNative -Directory $empty -Arguments @('--version')
     if ($version.ExitCode -ne 0 -or $version.Stdout -cne '12.7.0') { throw 'Private native version mismatch.' }
     $version | ConvertTo-Json
+    if ($ObserveConsoleMode) {
+        Write-Host '=== M01: Inherited-console version control; no input ==='
+        $versionControl = Invoke-FixtureNative -Directory $empty -Arguments @('--version') -Interactive -TimeoutMs 15000
+        $versionControl | ConvertTo-Json -Depth 8
+        if ($versionControl.TimedOut -or $versionControl.ExitCode -ne 0) { throw 'Version control failed.' }
+    }
     if ($SkipEmptyControl) {
         Write-Host 'SKIP: B01 previously accepted; retrying pending fixture only.'
     } else {
         Write-Host '=== B01: Empty control setup ==='
-        $emptyInstall = Invoke-FixtureNative -Directory $empty -Arguments @('install','--offline','--no-frozen-lockfile')
-        $emptyInstall | ConvertTo-Json
-        if ($emptyInstall.ExitCode -ne 0) { throw 'Empty fixture install failed.' }
+        $emptyInstall = Invoke-FixtureNative -Directory $empty -Arguments @('install','--offline','--no-frozen-lockfile') -Interactive:$ObserveConsoleMode
+        $emptyInstall | ConvertTo-Json -Depth 8
+        if ($emptyInstall.TimedOut -or $emptyInstall.ExitCode -ne 0) { throw 'Empty fixture install failed.' }
         Write-Host 'B01: approve-builds with no pending package. Do not type anything.'
         $control = Invoke-FixtureNative -Directory $empty -Arguments @('approve-builds') -Interactive -TimeoutMs 15000
-        $control | ConvertTo-Json
+        $control | ConvertTo-Json -Depth 8
         if ($control.TimedOut -or $control.ExitCode -ne 0) { throw 'Empty approval control failed.' }
     }
 
@@ -179,8 +280,11 @@ try {
     Write-Host 'Do not select any package. If a picker appears, leave all unchecked and press Enter; decline any further confirmation. Never approve.' -ForegroundColor Yellow
     Write-Host "Click the terminal if necessary and press Enter with no selection. Timeout: $InteractiveTimeoutSeconds seconds. No automatic detection."
     Write-Host 'If a further yes/no question appears, explicitly decline it. Do not use Space or approve any package.'
+    if ($ObserveConsoleMode) {
+        Write-Host 'For telemetry only: once the picker is visible, leave it unchecked for about 8 seconds, then press Enter. Decline any further confirmation.' -ForegroundColor Yellow
+    }
     $interactive = Invoke-FixtureNative -Directory $pending -Arguments @('approve-builds') -Interactive -TimeoutMs ($InteractiveTimeoutSeconds * 1000)
-    $interactive | ConvertTo-Json
+    $interactive | ConvertTo-Json -Depth 8
     if ($interactive.TimedOut) {
         Write-Warning 'Interactive case timed out; child terminated. Continuing post-run audit, not accepting prompt completion.'
     }
@@ -211,6 +315,21 @@ try {
     if (Test-Path -LiteralPath $work) { throw 'Temporary fixture cleanup failed.' }
     $work = $null
     Write-Host 'PASS: Post-run fixture integrity and cleanup.'
+    if ($ObserveConsoleMode) {
+        $modeCases = @($versionControl,$emptyInstall,$control,$interactive)
+        $modeAudit = [pscustomobject]@{
+            Cases=$modeCases.Count
+            AllModesRestored=(@($modeCases | Where-Object { -not $_.ConsoleMode.Restored }).Count -eq 0)
+            AllReadsSucceeded=(@($modeCases | Where-Object { $_.ConsoleMode.ReadErrors -ne 0 }).Count -eq 0)
+            InFlightSamples=@($modeCases | ForEach-Object { $_.ConsoleMode.SuccessfulInFlightSamples })
+            TransitionCounts=@($modeCases | ForEach-Object { $_.ConsoleMode.Transitions.Count })
+        }
+        $modeAudit | ConvertTo-Json -Depth 5
+        if (-not $modeAudit.AllModesRestored -or -not $modeAudit.AllReadsSucceeded) {
+            throw 'Console mode telemetry integrity not accepted. No mode changes attempted by observer.'
+        }
+        Write-Host 'PASS: Console mode telemetry collected; no automatic prompt classification.'
+    }
     if ($interactive.TimedOut -or $interactive.ExitCode -ne 0) {
         throw 'Interactive completion not accepted; integrity and cleanup were verified separately.'
     }
