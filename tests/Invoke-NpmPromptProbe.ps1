@@ -1,6 +1,6 @@
 # M4-B1/B2 offline diagnostic. Stable MarchSignal stays installed.
 [CmdletBinding()]
-param([Parameter(Mandatory)][ValidateSet('BaselineDecline','Decline','No','Yes','Accept')][string]$Case,[switch]$Bridge,[ValidateSet('Direct','npm','npx')][string]$Launcher='Direct')
+param([Parameter(Mandatory)][ValidateSet('BaselineDecline','Decline','No','Yes','Accept')][string]$Case,[switch]$Bridge,[ValidateSet('Direct','npm','npx','ChildNpm','ChildNpx')][string]$Launcher='Direct')
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows -or $Host.Name -ne 'ConsoleHost' -or [Console]::IsInputRedirected) { throw 'Interactive Windows ConsoleHost required.' }
 if ((MarchSignal status).Version -ne '1.2.0') { throw 'Expected installed MarchSignal 1.2.0.' }

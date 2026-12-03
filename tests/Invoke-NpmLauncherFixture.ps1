@@ -1,6 +1,6 @@
 # Test-only offline fixture invoked from the existing bridge. Do not dot-source.
 param(
-    [Parameter(Mandatory)][ValidateSet('npm','npx')][string]$Launcher,
+    [Parameter(Mandatory)][ValidateSet('npm','npx','ChildNpm','ChildNpx')][string]$Launcher,
     [Parameter(Mandatory)][ValidateSet('Decline','Accept','No','Yes')][string]$Case,
     [Parameter(Mandatory)][string]$NodeExe,
     [Parameter(Mandatory)][string]$NpmRoot,
@@ -12,8 +12,13 @@ $PSNativeCommandUseErrorActionPreference = $false
 if ((Test-Path -LiteralPath 'Env:NODE_OPTIONS') -or $env:CI -or @(Get-ChildItem Env: | Where-Object Name -Match '^(npm_config_|MARCHSIGNAL_PROBE_)').Count) {
     throw 'Existing Node/npm diagnostic/config environment present; refuse to modify it.'
 }
-$command = Get-Command $Launcher -ErrorAction Stop | Select-Object -First 1
-if ($command.CommandType -notin 'Function','ExternalScript','Application') { throw 'Unexpected launcher type.' }
+$childOnly = $Launcher -in 'ChildNpm','ChildNpx'
+$launcherType = 'DirectNode'
+if (-not $childOnly) {
+    $command = Get-Command $Launcher -ErrorAction Stop | Select-Object -First 1
+    if ($command.CommandType -notin 'Function','ExternalScript','Application') { throw 'Unexpected launcher type.' }
+    $launcherType = [string]$command.CommandType
+}
 $cli = Join-Path $NpmRoot 'bin\npm-cli.js'
 $meta = Get-Content -LiteralPath (Join-Path $NpmRoot 'package.json') -Raw | ConvertFrom-Json
 if ($meta.name -ne 'npm' -or $meta.version -ne '11.19.0') { throw 'Expected npm 11.19.0.' }
@@ -33,7 +38,16 @@ $values = @{
     MARCHSIGNAL_PROBE_FIXTURE=$tar
     MARCHSIGNAL_PROBE_NODE_OPTIONS=$option
 }
-$previous = Get-ProbeEnvironmentSnapshot -Names @($values.Keys)
+$contextFile = Join-Path $work 'context.env'
+$childPreload = Join-Path $PSScriptRoot 'NpmChildPreload.cjs'
+if ($childOnly) {
+    # No assignment to parent process environment in this path.
+    $values.Remove('NODE_OPTIONS')
+    $values.Remove('MARCHSIGNAL_PROBE_NODE_OPTIONS')
+    $values.MARCHSIGNAL_PROBE_ENV_FILE = $contextFile
+    $values.MARCHSIGNAL_PROBE_PRELOAD = $childPreload
+}
+$previous = Get-ProbeEnvironmentSnapshot -Names (@('NODE_OPTIONS') + @($values.Keys) | Select-Object -Unique)
 $oldExit = $global:LASTEXITCODE
 $exitCode = $null
 $pushed = $false
@@ -54,40 +68,72 @@ try {
     if ($Case -eq 'No') { $choice = @('--yes=false') }
     if ($Case -eq 'Yes') { $choice = @('--yes=true') }
     $nativeArgs = @($flags) + $choice + @("--package=$tar",'--call=echo MARCHSIGNAL_FIXTURE_EXECUTED')
-    Write-Host "Launcher probe: $Launcher ($($command.CommandType)), case $Case. Local fixture only."
+    if ($childOnly) {
+        $nativeArgs = @($flags) + $choice + @("--package=$tar",'--call=node child-check.cjs')
+        $contextLines = foreach ($key in $values.Keys) {
+            if ($values[$key] -match '["\r\n]') { throw 'Unsupported diagnostic context path.' }
+            $key + '="' + $values[$key] + '"'
+        }
+        [IO.File]::WriteAllLines($contextFile,[string[]]$contextLines)
+        [IO.File]::WriteAllText((Join-Path $project 'child-check.cjs'), @'
+const fs = require('node:fs');
+if (Object.keys(process.env).some(k => /^MARCHSIGNAL_PROBE_/i.test(k)) ||
+    Object.hasOwn(process.env,'NODE_OPTIONS') ||
+    process.execArgv.some(a => a.includes('NpmChildPreload.cjs') || a.includes('context.env'))) {
+    throw new Error('Diagnostic context propagated to package child');
+}
+fs.writeFileSync('child-check.ok','ok');
+console.log('MARCHSIGNAL_FIXTURE_EXECUTED');
+console.log('PASS: Package child has no diagnostic preload or context.');
+'@)
+    }
+    Write-Host "Launcher probe: $Launcher ($launcherType), case $Case. Local fixture only."
     if ($Case -in 'Accept','Decline') {
         $answer = if ($Case -eq 'Accept') { 'y' } else { 'n' }
         Write-Host "Switch away when prompt appears, click INTERACTION, then type $answer."
     }
-    # Process environment is shared by runspaces. This is a bounded diagnostic
-    # exception, not a persistent/global preload policy. Do not run concurrent Node work.
-    foreach ($key in $values.Keys) { [Environment]::SetEnvironmentVariable($key,$values[$key],'Process') }
-    try {
+    if ($childOnly) {
+        $entry = if ($Launcher -eq 'ChildNpx') { Join-Path $NpmRoot 'bin\npx-cli.js' } else { $cli }
+        $nodeFlags = @("--env-file=$contextFile","--require=$childPreload")
         $global:LASTEXITCODE = -9999
-        if ($Launcher -eq 'npm') { & $command exec @nativeArgs }
-        else { & $command @nativeArgs }
+        if ($Launcher -eq 'ChildNpm') { & $NodeExe @nodeFlags $entry exec @nativeArgs }
+        else { & $NodeExe @nodeFlags $entry @nativeArgs }
         $exitCode = $global:LASTEXITCODE
-    } finally {
-        Restore-ProbeEnvironment -Snapshot $previous
         $restored = Test-ProbeEnvironmentSnapshot -Snapshot $previous
+    } else {
+        # Legacy actual-launcher diagnostic only; scope is process-wide.
+        foreach ($key in $values.Keys) { [Environment]::SetEnvironmentVariable($key,$values[$key],'Process') }
+        try {
+            $global:LASTEXITCODE = -9999
+            if ($Launcher -eq 'npm') { & $command exec @nativeArgs }
+            else { & $command @nativeArgs }
+            $exitCode = $global:LASTEXITCODE
+        } finally {
+            Restore-ProbeEnvironment -Snapshot $previous
+            $restored = Test-ProbeEnvironmentSnapshot -Snapshot $previous
+        }
     }
     . (Join-Path $PSScriptRoot 'NpmProbeTraceState.ps1')
     $snapshot = if ([IO.File]::Exists($TracePath)) { [IO.File]::ReadAllText($TracePath) } else { '' }
     $state = Get-NpmProbeTraceState -Snapshot $snapshot
     $expected = if ($Case -in 'Decline','Accept') { 1 } else { 0 }
     $expectedExit = if ($Case -in 'Yes','Accept') { 0 } else { 1 }
-    $pass = $restored -and $state.ProcessId -gt 0 -and $state.ActiveId -eq 0 -and
+    $childCheckPassed = $null
+    if ($childOnly -and $Case -in 'Yes','Accept') {
+        $childCheckPassed = [IO.File]::Exists((Join-Path $project 'child-check.ok'))
+    }
+    $pass = ($childCheckPassed -ne $false) -and $restored -and $state.ProcessId -gt 0 -and $state.ActiveId -eq 0 -and
         $state.BeginCount -eq $expected -and $state.EndCount -eq $expected -and $exitCode -eq $expectedExit
     [pscustomobject]@{
-        Launcher=$Launcher; LauncherType=[string]$command.CommandType; Case=$Case
+        Launcher=$Launcher; LauncherType=$launcherType; Case=$Case
         NativeExitCode=$exitCode; Ready=($state.ProcessId -gt 0)
         BeginCount=$state.BeginCount; EndCount=$state.EndCount; ActiveAtExit=$state.ActiveId
-        EnvironmentRestored=$restored; Pass=[bool]$pass
+        EnvironmentRestored=$restored; ChildOnly=$childOnly; ChildCheckPassed=$childCheckPassed; Pass=[bool]$pass
     } | ConvertTo-Json | Write-Host
     if (-not $pass) { throw 'Actual launcher did not meet diagnostic contract; do not retry automatically.' }
 } finally {
     try {
-        Restore-ProbeEnvironment -Snapshot $previous
+        if (-not $childOnly) { Restore-ProbeEnvironment -Snapshot $previous }
         if (-not (Test-ProbeEnvironmentSnapshot -Snapshot $previous)) { throw 'Diagnostic environment restoration failed.' }
     } finally {
         if ($pushed) { Pop-Location }

@@ -31,3 +31,5 @@
 - D018: actual launcher test may temporarily set a process-local preload only in an explicit controlled offline diagnostic, with exact entry/fixture guards and finally restoration. This does not authorize a persistent or session-wide production preload. Preserve existing custom functions, no automatic retry or answer capture. Production integration requires a separate decision on safe per-child launch boundaries.
 
 - D019: require presence-aware environment snapshot/restore and explicit absent-name removal. Failed diagnostic cleanup blocks launcher acceptance; do not bypass preconditions or interpret blocked cases as launcher failures. No persistent preload.
+
+- D020: accept actual launcher retest 13/13. Test per-child diagnostic context through Node CLI flags rather than process-wide environment mutation. No automatic replacement of custom launcher functions. Require proof of descendant isolation and supported native behavior before production integration.
