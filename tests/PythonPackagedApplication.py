@@ -12,7 +12,7 @@ import warnings
 from MarchSignalPython import Interaction
 
 parser = argparse.ArgumentParser()
-parser.add_argument("case", choices=("Disabled", "Control", "Input", "Getpass", "Exit7"))
+parser.add_argument("case", choices=("Disabled", "Control", "Input", "Getpass", "Exit7", "Eof", "Timeout"))
 parser.add_argument("arguments", nargs=argparse.REMAINDER)
 args = parser.parse_args()
 expected_args = ["", "two words", 'literal"quote', "tail slash\\", "space and slash\\", "--flag", "unicode-\u03a9"]
@@ -42,6 +42,18 @@ elif args.case in ("Input", "Getpass"):
                  else adapter.getpass("Synthetic hidden input: "))
         outcome = "MATCH" if value == "marchsignal-test" else "MISMATCH"
         del value
+elif args.case == "Eof":
+    print("EOF: switch to Notepad, click INTERACTION, then press Ctrl+Z followed by Enter on an empty prompt.", flush=True)
+    try:
+        adapter.input("Synthetic EOF input: ")
+    except EOFError:
+        outcome = "EOFError"
+    else:
+        raise RuntimeError("Expected native EOF; no input contents logged")
+elif args.case == "Timeout":
+    print("Timeout: switch to Notepad immediately after the prompt. Do not click INTERACTION or type. The launcher will stop its own fixture.", flush=True)
+    adapter.input("Synthetic timeout input: ")
+    raise RuntimeError("Unexpected completion of timeout input")
 elif args.case == "Disabled":
     print("Disabled control: switch to Notepad for about 10 seconds; no INTERACTION expected.", flush=True)
     time.sleep(12)
@@ -54,7 +66,8 @@ evidence = {
     "DirectLoader": type(__loader__).__name__, "DirectPackageNone": __package__ is None,
 }
 print(json.dumps(evidence), flush=True)
-if (outcome != ("MATCH" if args.case in ("Input", "Getpass") else "NO_INPUT")
+expected_outcome = {"Input": "MATCH", "Getpass": "MATCH", "Eof": "EOFError"}.get(args.case, "NO_INPUT")
+if (outcome != expected_outcome
         or not evidence["ContextConsumed"] or not evidence["OriginalCallablesUnchanged"]
         or evidence["TraceFailed"] or not evidence["SiteLoaded"] or sys.prefix == sys.base_prefix
         or evidence["DirectLoader"] != "SourceFileLoader" or not evidence["DirectPackageNone"]):
