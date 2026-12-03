@@ -95,3 +95,5 @@
 - D050: accept installed opt-in and seven distinct persistent runtime scenarios, retain operator 20/20 but reconcile transcript coverage to 19/20 because P04 repeated and P05 absent. Run only P05 before lifecycle/startup/rollback; do not treat redirect count alone as scenario coverage. No runtime changes.
 
 - D051: accept P05 native passthrough and reconcile persistent runtime acceptance to 20/20, eight distinct cases and nine executions. Proceed with actual installed disable/re-enable and startup persistence; keep rollback and shared foreground gates independent. No runtime changes or stable promotion.
+
+- D052: accept installed lifecycle/startup 14/14; record uncontrolled whole-profile startup timing observations for M6, not a measured npx cost. Perform rc.3 -> rc.2 -> rc.3 verified snapshot round trip using checkout rc.3 installer, preserve exact opted-in config and backups. No source change, stable promotion or Actions; shared CORE_WINDOW open.
