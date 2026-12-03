@@ -165,3 +165,5 @@ L06 Input bridge itself worked: READY/BEGIN/END, one monitor start/stop, active0
 - D082: accept B2-D rollback round trip 29/29; keep all three verified backups and checkpoints. Test installed launcher native EOF and its own bounded timeout cleanup before installed Ctrl+C regression. Distinguish timeout exception and restored prior LASTEXITCODE from normal child exit. No runtime/config/installer changes.
 
 - D083: accept B2-E1 25/25; test actual installed launcher Ctrl+C using isolated disposable console, verified main console nonmembership, direct audited CPython312 and same-session recovery evidence. Require actual KeyboardInterrupt and cleanup evidence; do not invent exit status or accept missing evidence. No installed runtime changes.
+
+- D084: accept installed actual Ctrl+C 26/26 with canceled parent pipeline, sentinel73 preserved and no assumed child exit code. Close planned cooperative Python scope, proceed offline SSH keygen ground truth and read-only console-mode comparison before any automatic detection; no real keys/credentials, server connections, global askpass or trust modifications.
