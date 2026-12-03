@@ -6,9 +6,11 @@ param(
     [switch]$Cooperative,
     [switch]$ActualNpm,
     [switch]$PersistentNpm,
-    [switch]$TemporaryNpx
+    [switch]$TemporaryNpx,
+    [switch]$LookupNpx
 )
 $ErrorActionPreference = 'Stop'
+if ($LookupNpx) { $TemporaryNpx = $true }
 if ($ActualNpm -and ($Cooperative -or $Launcher -ne 'npm')) { throw 'ActualNpm requires npm and cannot be combined with Cooperative.' }
 if ($TemporaryNpx -and ($ActualNpm -or $Cooperative -or $PersistentNpm -or $Launcher -ne 'npx')) { throw 'TemporaryNpx requires npx and no other launch mode.' }
 $PSNativeCommandUseErrorActionPreference = $false
@@ -30,6 +32,7 @@ $entry = if ($Launcher -eq 'npm') { $npmCli } else { Join-Path $root 'bin\npx-cl
 if ($TemporaryNpx) {
     . (Join-Path $PSScriptRoot 'NpxInvocationGuard.ps1')
     . (Join-Path $PSScriptRoot 'NpxRuntimeCandidate.ps1')
+    if ($LookupNpx) { . (Join-Path $PSScriptRoot 'NpxLookupCandidate.ps1') }
     if ((Get-Command npx -ErrorAction Stop).CommandType -ne 'ExternalScript') { throw 'Original npx must be an external script.' }
 }
 if ($Cooperative -or $ActualNpm) {
@@ -109,18 +112,37 @@ console.log('PASS: Package child has no diagnostic context.');
             if (-not (Test-MarchSignalNpxLiteralInvocation -Statement $statement -ArgumentList $nativeArgs)) { throw 'Synthetic literal fixture rejected.' }
             $runner = [scriptblock]::Create($statement)
         }
+        $lookupRegistration = $null
+        $lookupRemoved = $false
         try {
-            & {
-                Set-Alias -Name npx -Value $candidatePath -Scope Local -ErrorAction Stop
+            if ($LookupNpx) {
+                $candidateCommand = Get-Command -Name $candidatePath -CommandType ExternalScript -ErrorAction Stop
+                $lookupRegistration = Start-MarchSignalNpxLookupCandidate -Original $npx -Candidate $candidateCommand
                 & $runner
+            } else {
+                & {
+                    Set-Alias -Name npx -Value $candidatePath -Scope Local -ErrorAction Stop
+                    & $runner
+                }
             }
         } finally {
             $actualExit = $global:LASTEXITCODE
             try {
+                if ($null -ne $lookupRegistration) {
+                    $lookupRemoved = Stop-MarchSignalNpxLookupCandidate -Registration $lookupRegistration
+                    if (-not $lookupRemoved) { throw 'Owned lookup handler was not restored; inspect handler ownership.' }
+                }
                 $after = Get-Command npx -ErrorAction Stop
                 if ($after.CommandType -ne 'ExternalScript' -or $after.Source -cne $npx.Source -or
                     (Get-MarchSignalLauncherFingerprint $after.Source) -cne $originalShimHash) { throw 'Original npx shim or resolution changed.' }
             } finally { $global:LASTEXITCODE = $actualExit }
+        }
+        if ($LookupNpx) {
+            if ($null -eq $lookupRegistration -or $lookupRegistration.State.Redirects -ne 1 -or
+                $lookupRegistration.State.RejectedChangedFiles -ne 0 -or -not $lookupRemoved) {
+                throw 'Unexpected lookup routing count or cleanup result.'
+            }
+            Write-Host 'PASS: Actual npx lookup redirected once; owned handler removed.'
         }
         Write-Host 'PASS: Original npx resolution and shim fingerprint preserved.'
     } elseif ($PersistentNpm) {
