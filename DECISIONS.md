@@ -163,3 +163,5 @@ L06 Input bridge itself worked: READY/BEGIN/END, one monitor start/stop, active0
 - D081: close B2-C 26/26 following exact input retry. Before actual rollback, preserve a separately verified 24-file enabled rc.4 recovery snapshot; use rc.4 checkout installer for rc.3 restore and rc.4 reinstall, require fresh sessions, exact original/default-off then enabled config restoration, final native input regression. Keep original checkpoints and backups intact.
 
 - D082: accept B2-D rollback round trip 29/29; keep all three verified backups and checkpoints. Test installed launcher native EOF and its own bounded timeout cleanup before installed Ctrl+C regression. Distinguish timeout exception and restored prior LASTEXITCODE from normal child exit. No runtime/config/installer changes.
+
+- D083: accept B2-E1 25/25; test actual installed launcher Ctrl+C using isolated disposable console, verified main console nonmembership, direct audited CPython312 and same-session recovery evidence. Require actual KeyboardInterrupt and cleanup evidence; do not invent exit status or accept missing evidence. No installed runtime changes.
