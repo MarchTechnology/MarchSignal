@@ -1,5 +1,5 @@
-# Staged explicit Python launcher. Not loaded by the rc.3 profile or installer.
-function Invoke-MarchSignalPython {
+# Explicit cooperative launcher; never replaces the native Python command.
+function global:Invoke-MarchSignalPython {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$PythonExe,
@@ -47,7 +47,7 @@ function Invoke-MarchSignalPython {
         # Never inherit a stale parent trace. Only the launched process sees this context.
         $null = $psi.Environment.Remove('MARCHSIGNAL_PYTHON_TRACE')
         $eligible = (-not $DisableInteraction -and $global:MarchSignalConfig.Enabled -and
-            $global:MarchSignalConfig.InteractionEnabled -and -not $global:MarchSignalScopedMonitorActive -and
+            $global:MarchSignalConfig.InteractionEnabled -and $global:MarchSignalConfig.PythonIntegrationEnabled -and -not $global:MarchSignalScopedMonitorActive -and
             -not $env:CI -and -not (Test-Path Env:MARCHSIGNAL_PYTHON_TRACE) -and
             @(Get-Runspace | Where-Object { $_.Name -like 'MarchSignal.ReadHost.*' -or $_.Name -like 'MarchSignal.Npm.*' -or $_.Name -like 'MarchSignal.Python*' }).Count -eq 0)
         if ($eligible) {
