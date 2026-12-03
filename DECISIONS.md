@@ -89,3 +89,5 @@
 - D047: operator clarified N07-R observation was permissible SUCCESS/COMPLETION; reconcile 15/15 without changing completion logic. Prepare rc.3 opt-in session-lifetime npx routing (default off), shared tested primitives, owned handler/candidate lifecycle and installer tracking. Validate source and disposable lifecycle before installation; preserve native and custom launchers. No stable promotion or Actions; shared foreground gate open.
 
 - D048: accept rc.3 source/disposable lifecycle evidence; proceed with local install default-off, preserve existing profile and config bytes and retain installer backup. Add installed persistent npx probe mode, separate actual persistent runtime and rollback acceptance. No npm profile repatching, stable promotion or hosted Actions.
+
+- D049: accept rc.3 installation/default-off 15/15 and verified rc.2 rollback backup; proceed with explicit npx opt-in and installed runtime tests, without reinstalling or altering custom profile/vendor. Startup persistence and rollback remain separate gates.
