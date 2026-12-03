@@ -8,7 +8,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
-if ($env:NODE_OPTIONS -or $env:CI -or @(Get-ChildItem Env: | Where-Object Name -Match '^(npm_config_|MARCHSIGNAL_PROBE_)').Count) {
+. (Join-Path $PSScriptRoot 'ProbeEnvironment.ps1')
+if ((Test-Path -LiteralPath 'Env:NODE_OPTIONS') -or $env:CI -or @(Get-ChildItem Env: | Where-Object Name -Match '^(npm_config_|MARCHSIGNAL_PROBE_)').Count) {
     throw 'Existing Node/npm diagnostic/config environment present; refuse to modify it.'
 }
 $command = Get-Command $Launcher -ErrorAction Stop | Select-Object -First 1
@@ -32,8 +33,7 @@ $values = @{
     MARCHSIGNAL_PROBE_FIXTURE=$tar
     MARCHSIGNAL_PROBE_NODE_OPTIONS=$option
 }
-$previous = @{}
-foreach ($key in $values.Keys) { $previous[$key] = [Environment]::GetEnvironmentVariable($key,'Process') }
+$previous = Get-ProbeEnvironmentSnapshot -Names @($values.Keys)
 $oldExit = $global:LASTEXITCODE
 $exitCode = $null
 $pushed = $false
@@ -68,8 +68,8 @@ try {
         else { & $command @nativeArgs }
         $exitCode = $global:LASTEXITCODE
     } finally {
-        foreach ($key in $values.Keys) { [Environment]::SetEnvironmentVariable($key,$previous[$key],'Process') }
-        $restored = @($values.Keys | Where-Object { [Environment]::GetEnvironmentVariable($_,'Process') -cne $previous[$_] }).Count -eq 0
+        Restore-ProbeEnvironment -Snapshot $previous
+        $restored = Test-ProbeEnvironmentSnapshot -Snapshot $previous
     }
     . (Join-Path $PSScriptRoot 'NpmProbeTraceState.ps1')
     $snapshot = if ([IO.File]::Exists($TracePath)) { [IO.File]::ReadAllText($TracePath) } else { '' }
@@ -86,10 +86,14 @@ try {
     } | ConvertTo-Json | Write-Host
     if (-not $pass) { throw 'Actual launcher did not meet diagnostic contract; do not retry automatically.' }
 } finally {
-    foreach ($key in $values.Keys) { [Environment]::SetEnvironmentVariable($key,$previous[$key],'Process') }
-    if ($pushed) { Pop-Location }
-    if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
-    $global:LASTEXITCODE = $oldExit
+    try {
+        Restore-ProbeEnvironment -Snapshot $previous
+        if (-not (Test-ProbeEnvironmentSnapshot -Snapshot $previous)) { throw 'Diagnostic environment restoration failed.' }
+    } finally {
+        if ($pushed) { Pop-Location }
+        if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
+        $global:LASTEXITCODE = $oldExit
+    }
 }
 # Parent expects harness success, separately from the observed native exit code.
 $global:LASTEXITCODE = 0
