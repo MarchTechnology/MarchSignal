@@ -63,3 +63,5 @@
 - D034: accept persistent npm rc.2 15/15. Verify actual MarchJson/native reference output and exits using isolated offline project and existing whitelist, without modifying registry/profile. Require read-only rollback preflight before actual restore; retain shared foreground gate.
 
 - D035: accept actual MarchJson regression; correct rollback preflight to compare package files to their pinned installation commits, including expected README change. Require exact shared user-file equality and reject unexplained differences before restoring.
+
+- D036: accept pinned rollback preflight. Perform actual rollback round trip with independent verified rc.2 snapshot and recovery in finally; require byte-exact profile/package restoration and removal of rc.2-only files. Do not conflate disk restoration with rc.1 runtime startup. Preserve recovery snapshot.
