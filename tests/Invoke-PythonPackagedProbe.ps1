@@ -1,6 +1,6 @@
 # M4-D2-D2-B2: installed package integration. Historical staged probe is at 75988a1.
 [CmdletBinding()]
-param([Parameter(Mandatory)][ValidateSet('Disabled','Control','Input','Getpass','Exit7')][string]$Case)
+param([Parameter(Mandatory)][ValidateSet('Disabled','Control','Input','Getpass','Exit7','Eof','Timeout')][string]$Case)
 $ErrorActionPreference = 'Stop'
 $oldExit = $global:LASTEXITCODE
 $work = $null
@@ -39,15 +39,39 @@ try {
     $script = Join-Path $work 'PythonPackagedApplication.py'
     $evidence = @{}
     [string[]]$arguments = @($Case, '', 'two words', 'literal"quote', 'tail slash\', 'space and slash\', '--flag', ('unicode-' + [char]0x03A9))
+    $timeoutCase = $Case -eq 'Timeout'
+    $timeoutObserved = $false
+    $exitSentinel = 73
+    $timeoutSeconds = if ($timeoutCase) { 25 } else { 180 }
     Push-Location $work
     try {
-        Invoke-MarchSignalPython -PythonExe $python -ScriptPath $script -ArgumentList $arguments -NoBytecode -DisableInteraction:($Case -eq 'Disabled' -and $status.PythonIntegrationEnabled) -TimeoutSeconds 180 -Evidence $evidence
+        if ($timeoutCase) { $global:LASTEXITCODE = $exitSentinel }
+        try {
+            Invoke-MarchSignalPython -PythonExe $python -ScriptPath $script -ArgumentList $arguments -NoBytecode -DisableInteraction:($Case -eq 'Disabled' -and $status.PythonIntegrationEnabled) -TimeoutSeconds $timeoutSeconds -Evidence $evidence
+        } catch {
+            if (-not $timeoutCase -or $_.Exception.Message -cne 'Explicit Python launch timed out.') { throw }
+            $timeoutObserved = $true
+        }
         $actualExit = $LASTEXITCODE
     } finally { Pop-Location }
     $once = [IO.File]::Exists((Join-Path $work 'invocation.marker')) -and
         ([IO.File]::ReadAllText((Join-Path $work 'invocation.marker')).Trim() -ceq 'once')
-    $expectedExit = if ($Case -eq 'Exit7') { 7 } else { 0 }
-    $expectedPrompts = if ($Case -in @('Input','Getpass')) { 1 } else { 0 }
+    $expectedExit = if ($timeoutCase) { $exitSentinel } elseif ($Case -eq 'Exit7') { 7 } else { 0 }
+    $expectedPrompts = if ($Case -in @('Input','Getpass','Eof','Timeout')) { 1 } else { 0 }
+    $expectedEnds = if ($timeoutCase) { 0 } else { $expectedPrompts }
+    $expectedActive = if ($timeoutCase) { 1 } else { 0 }
+    $expectedCallback = $expectedPrompts -eq 1 -and -not $timeoutCase
+    $tracePids = @($evidence.Trace | ForEach-Object { $_.pid } | Sort-Object -Unique)
+    $traceChildExited = $null
+    if ($timeoutCase) {
+        $traceChildExited = $tracePids.Count -eq 1 -and $tracePids[0] -gt 0 -and $tracePids[0] -ne $PID -and
+            $null -eq (Get-Process -Id $tracePids[0] -ErrorAction Ignore)
+    }
+    $exitPass = if ($timeoutCase) {
+        $timeoutObserved -and $actualExit -eq $exitSentinel -and $null -eq $evidence.ExitCode -and $traceChildExited
+    } else {
+        -not $timeoutObserved -and $actualExit -eq $expectedExit -and $evidence.ExitCode -eq $expectedExit
+    }
     $result = $evidence.BridgeResult
     $callbackRecords = @()
     $monitorRecords = @()
@@ -72,11 +96,11 @@ try {
     $bridgePass = if ($Case -eq 'Disabled') {
         $evidence.Mode -ceq 'Passthrough' -and $null -eq $result -and @($evidence.Trace).Count -eq 0
     } else {
-        $expectedEvents = if ($expectedPrompts -eq 0) { 'READY' } else { 'READY,BEGIN,END' }
+        $expectedEvents = if ($timeoutCase) { 'READY,BEGIN' } elseif ($expectedPrompts -eq 0) { 'READY' } else { 'READY,BEGIN,END' }
         $evidence.Mode -ceq 'Bridge' -and $null -ne $result -and $result.Ready -and
-        $result.BeginCount -eq $expectedPrompts -and $result.EndCount -eq $expectedPrompts -and
+        $result.BeginCount -eq $expectedPrompts -and $result.EndCount -eq $expectedEnds -and
         $result.MonitorStarts -eq $expectedPrompts -and $result.MonitorStops -eq $expectedPrompts -and
-        $result.ActiveAtExit -eq 0 -and $null -eq $result.ErrorType -and $result.StopReason -ceq 'ParentFinished' -and
+        $result.ActiveAtExit -eq $expectedActive -and $null -eq $result.ErrorType -and $result.StopReason -ceq 'ParentFinished' -and
         @($result.MonitorIds).Count -eq $expectedPrompts -and ($evidence.Trace.event -join ',') -ceq $expectedEvents
     }
     Remove-Item -LiteralPath $work -Recurse -Force
@@ -100,15 +124,16 @@ try {
         TemporaryDirectoriesRemoved=($removed -and $evidence.TemporaryDirectoryRemoved)
     }
     $remaining = @(Get-Runspace | Where-Object { $_.Name -like 'MarchSignal.ReadHost.*' -or $_.Name -like 'MarchSignal.Npm.*' -or $_.Name -like 'MarchSignal.Python*' }).Count
-    $pass = ($once -and $actualExit -eq $expectedExit -and $evidence.ExitCode -eq $expectedExit -and $bridgePass -and $cleanup -and
-        ($callbackVerified -eq ($expectedPrompts -eq 1)) -and -not ($integrity.PSObject.Properties.Value -contains $false) -and $remaining -eq 0)
+    $pass = ($once -and $exitPass -and $bridgePass -and $cleanup -and
+        ($callbackVerified -eq $expectedCallback) -and -not ($integrity.PSObject.Properties.Value -contains $false) -and $remaining -eq 0)
     [pscustomobject]@{
         Case=$Case; PythonIntegrationEnabled=$status.PythonIntegrationEnabled; ExpectedExit=$expectedExit; ActualExit=$actualExit; SingleInvocationMarker=$once; BridgePass=$bridgePass
+        TimeoutObserved=$timeoutObserved; TraceChildExited=$traceChildExited; ExitContractVerified=$exitPass
         LauncherEvidence=$evidence; CallbackVerified=$callbackVerified; CallbackRecords=$callbackRecords; MonitorRecords=$monitorRecords
         MonitorCleanupVerified=$cleanup; Integrity=$integrity; RemainingMonitorRunspaces=$remaining; Pass=$pass
     } | ConvertTo-Json -Depth 10
     if (-not $pass) { throw 'Installed Python package contract failed.' }
-    Write-Host "PASS: Staged Python package $Case."
+    Write-Host "PASS: Installed Python package $Case."
 } finally {
     if ($work -and [IO.Directory]::Exists($work)) { Remove-Item -LiteralPath $work -Recurse -Force }
     $global:LASTEXITCODE = $oldExit
