@@ -11,7 +11,7 @@ foreach ($file in Get-ChildItem -LiteralPath $root -Recurse -Filter '*.ps1' -Fil
     }
 }
 $config = Get-Content -LiteralPath (Join-Path $root 'config.default.json') -Raw | ConvertFrom-Json
-if ($config.MinimumSeconds -ne 5 -or $config.ReminderSeconds -ne 60 -or $config.ShowCommandLine -or $config.ShowGitQuestion -or $config.InteractionEnabled -ne $true) { throw 'Unexpected default config.' }
+if ($config.MinimumSeconds -ne 5 -or $config.ReminderSeconds -ne 60 -or $config.ShowCommandLine -or $config.ShowGitQuestion -or $config.InteractionEnabled -ne $true -or $config.NpxLookupEnabled -ne $false) { throw 'Unexpected default config.' }
 Add-Type -Path (Join-Path $root 'NativeCallback103.cs') -ErrorAction Stop
 if (-not [MarchSignal.DirectToast103].GetMethod('Handle')) { throw 'Native callback unavailable.' }
 Write-Host 'PASS: PowerShell parser, default configuration, and callback compilation.'
