@@ -27,3 +27,7 @@ Feature branch feat/read-host contains the experimental implementation. F17–F2
 ## M2 — rc.1 runtime result and rc.2 candidate
 
 On commit 1203cffa, source validation and installation passed, proxy active, native plain/secure/masked output types verified. Operator checklist 9/15 PASS; F17–F22 all NOT PASS. Completion and Git action regression 3/3 PASS (25, 30, 15 ms). Eleven ACTION records in the Read-Host test interval reported ALREADY_FOCUSED, with several near-simultaneous duplicates; rc.1 cannot correlate these to individual prompts. No leftover child processes observed. Cause not established. rc.2 replaces the child pwsh monitor with an independent in-process MTA runspace and explicit stop signal, preserving the native proxy and foreground algorithm. Add privacy-safe lifecycle logging and KIND=READHOST/MONITOR correlation. Repeat F17 first, then remaining tests if successful. Hosted CI and rollback remain open; main untouched.
+
+### rc.2 source-validation blocker
+
+Commit 6d7dbac failed the PowerShell parser before installation: a malformed replacement duplicated the tail of Interaction.ps1 inside the monitor ID regex. The follow-up repairs that block, adds line/column parser diagnostics and mocked renderer payload-contract checks. No change to callback, monitor architecture or version. Re-run source validation and then F17. rc.2 runtime not yet tested.
