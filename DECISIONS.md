@@ -137,3 +137,5 @@
 - D071: accept M4-D2-C1 cumulative 21/21; N03 retry MATCH and verified callback 20ms, all cleanup PASS. Proceed with native EOF and controlled termination of only the fixture-owned Python process after correlated SENT. Missing END is expected only for forced child death; require parent-driven cleanup. Actual Ctrl+C and parent crash not accepted; no persistent hooks or runtime changes.
 
 - D072: accept C2-A 21/21, including actual EOF and fixture-owned forced child termination without END. Test actual Ctrl+C in separate disposable console, no control-handler mutation or signal injection. Recovery audit evidence is separate from full acceptance; parent crash and automatic launcher integration remain open.
+
+- D073: accept actual N06 KeyboardInterrupt and parent recovery cleanup evidence; keep strict C2-B 17/18 until omitted Python resolution and executable hash checks are verified read-only. Do not repeat Ctrl+C; no full uninterrupted harness or parent-crash acceptance. No production changes.
