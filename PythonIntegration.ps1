@@ -7,6 +7,7 @@ function Invoke-MarchSignalPython {
         [AllowEmptyCollection()][string[]]$ArgumentList=@(),
         [switch]$NoBytecode,
         [switch]$DisableInteraction,
+        [ValidateRange(0,3600)][int]$TimeoutSeconds=0,
         [hashtable]$Evidence
     )
     $oldExit = $global:LASTEXITCODE
@@ -86,7 +87,12 @@ function Invoke-MarchSignalPython {
         $process.StartInfo = $psi
         $started = $process.Start()
         if (-not $started) { throw 'Python start failed.' }
-        while (-not $process.WaitForExit(100)) {}
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        while (-not $process.WaitForExit(100)) {
+            if ($TimeoutSeconds -gt 0 -and $timer.Elapsed.TotalSeconds -ge $TimeoutSeconds) {
+                throw 'Explicit Python launch timed out.'
+            }
+        }
         $exitCode = $process.ExitCode
     } finally {
         try {
