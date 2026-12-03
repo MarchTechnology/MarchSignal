@@ -97,3 +97,5 @@
 - D051: accept P05 native passthrough and reconcile persistent runtime acceptance to 20/20, eight distinct cases and nine executions. Proceed with actual installed disable/re-enable and startup persistence; keep rollback and shared foreground gates independent. No runtime changes or stable promotion.
 
 - D052: accept installed lifecycle/startup 14/14; record uncontrolled whole-profile startup timing observations for M6, not a measured npx cost. Perform rc.3 -> rc.2 -> rc.3 verified snapshot round trip using checkout rc.3 installer, preserve exact opted-in config and backups. No source change, stable promotion or Actions; shared CORE_WINDOW open.
+
+- D053: preserve partial rollback R01-R04 PASS and R09 preflight stop at rc.2; intermediate R05-R08 evidence absent. Resume from verified rc.2 using preserved checkpoint and rc.3 recovery snapshot; no source fix until evidence of defect. No repeat R01-R04.
