@@ -43,3 +43,5 @@
 - D024: capture bounded callback-time metadata to distinguish Windows Shell window class and input guard status without logging raw input or arbitrary window metadata. Preserve foreground policy, bounded retries and taskbar fallback; do not claim a foreground fix from diagnostic changes. Validate on next installed candidate, not stable v1.2.0.
 
 - D025: cooperative native launch adapter first, source-only and explicitly opted in; exact-version/fingerprint and callsite gating, no automatic replacement of user functions. Preserve native operation once, no retry even on startup failure. Require runtime integration tests before installer/profile wiring.
+
+- D026: source contracts at 91db3b2 PASS. Wire explicit candidate adapter and lifecycle metadata into installer with optional file tracking and version 1.3.0-rc.1; no custom command replacement. Fix overly restrictive stack formatter assumption, validate exact caller on Windows. Require installer rollback and separate foreground acceptance before promotion.

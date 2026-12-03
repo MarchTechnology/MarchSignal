@@ -1,0 +1,95 @@
+# Installed candidate test, fresh offline synthetic package and private cache.
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][ValidateSet('npm','npx')][string]$Launcher,
+    [Parameter(Mandatory)][ValidateSet('Decline','Accept','No','Yes','Passthrough')][string]$Case
+)
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
+if ((MarchSignal status).Version -ne '1.3.0-rc.1') { throw 'Expected installed 1.3.0-rc.1.' }
+if (-not $IsWindows -or $Host.Name -ne 'ConsoleHost' -or [Console]::IsInputRedirected -or [Console]::IsOutputRedirected) { throw 'Interactive Windows ConsoleHost required.' }
+if ((Test-Path Env:NODE_OPTIONS) -or $env:CI -or @(Get-ChildItem Env: | Where-Object Name -Match '^(npm_config_|MARCHSIGNAL_(NPM_|PROBE_))').Count) { throw 'Existing configuration/diagnostic environment present.' }
+. (Join-Path $PSScriptRoot 'ProbeEnvironment.ps1')
+$names = @('NODE_OPTIONS','MARCHSIGNAL_NPM_ROOT','MARCHSIGNAL_NPM_TRACE','MARCHSIGNAL_NPM_CONTEXT','MARCHSIGNAL_NPM_PRELOAD')
+$before = Get-ProbeEnvironmentSnapshot -Names $names
+$npx = Get-Command npx -CommandType ExternalScript -ErrorAction Stop | Select-Object -First 1
+$nodeDir = Split-Path -Parent $npx.Source
+$nodeExe = Join-Path $nodeDir 'node.exe'
+$root = Join-Path $nodeDir 'node_modules\npm'
+$npmCli = Join-Path $root 'bin\npm-cli.js'
+$entry = if ($Launcher -eq 'npm') { $npmCli } else { Join-Path $root 'bin\npx-cli.js' }
+$work = Join-Path ([IO.Path]::GetTempPath()) ('MarchSignal-runtime-probe-' + [guid]::NewGuid().ToString('N'))
+$fixture = Join-Path $work 'fixture'
+$project = Join-Path $work 'project'
+$tar = Join-Path $work 'marchsignal-local-probe-1.0.0.tgz'
+$log = Join-Path $env:LOCALAPPDATA 'MarchSignal\npm-bridge.log'
+$pushed = $false
+$oldExit = $global:LASTEXITCODE
+try {
+    $null = [IO.Directory]::CreateDirectory($fixture)
+    $null = [IO.Directory]::CreateDirectory($project)
+    $userConfig = Join-Path $work 'user.npmrc'
+    $globalConfig = Join-Path $work 'global.npmrc'
+    [IO.File]::WriteAllText($userConfig,'')
+    [IO.File]::WriteAllText($globalConfig,'')
+    [IO.File]::WriteAllText((Join-Path $fixture 'package.json'),'{"name":"marchsignal-local-probe","version":"1.0.0","description":"Synthetic offline fixture"}')
+    [IO.File]::WriteAllText((Join-Path $project 'package.json'),'{"name":"marchsignal-probe-project","version":"1.0.0","private":true}')
+    [IO.File]::WriteAllText((Join-Path $project 'child-check.cjs'), @'
+const fs = require('node:fs');
+if (Object.keys(process.env).some(k => /^MARCHSIGNAL_(NPM_|PROBE_)/i.test(k)) ||
+    Object.hasOwn(process.env,'NODE_OPTIONS') ||
+    process.execArgv.some(a => a.includes('NpmPreload.cjs') || a.includes('context.env'))) {
+  throw new Error('Unexpected diagnostic context');
+}
+fs.writeFileSync('child-check.ok','ok');
+console.log('PASS: Package child has no diagnostic context.');
+'@)
+    $flags = @('--offline','--ignore-scripts','--no-audit','--no-fund','--no-update-notifier',"--userconfig=$userConfig","--globalconfig=$globalConfig","--cache=$(Join-Path $work 'cache')")
+    Push-Location -LiteralPath $project
+    $pushed = $true
+    & $nodeExe $npmCli @flags pack $fixture "--pack-destination=$work" --quiet
+    if ($LASTEXITCODE -ne 0 -or -not [IO.File]::Exists($tar)) { throw 'Fixture pack failed.' }
+    $nativeArgs = @()
+    if ($Case -eq 'Passthrough') {
+        if ($Launcher -ne 'npm') { throw 'Use npm for Passthrough.' }
+        $nativeArgs = @('--version')
+    } else {
+        if ($Launcher -eq 'npm') { $nativeArgs += 'exec' }
+        $nativeArgs += $flags
+        if ($Case -eq 'No') { $nativeArgs += '--yes=false' }
+        if ($Case -eq 'Yes') { $nativeArgs += '--yes=true' }
+        $nativeArgs += @("--package=$tar",'--call=node child-check.cjs')
+    }
+    if ($Case -in 'Decline','Accept') {
+        $answer = if ($Case -eq 'Decline') { 'n' } else { 'y' }
+        Write-Host "At prompt, switch away, click INTERACTION once, then type $answer."
+    }
+    $start = [DateTimeOffset]::UtcNow
+    $global:LASTEXITCODE = -9999
+    Invoke-MarchSignalNpm -NodeExe $nodeExe -CliPath $entry -ArgumentList $nativeArgs
+    $exitCode = $global:LASTEXITCODE
+    $records = @(Get-Content -LiteralPath $log -Tail 100 -ErrorAction Stop | ForEach-Object {
+        try { ConvertFrom-Json -InputObject $_ -DateKind String } catch {}
+    } | Where-Object { $_.Pid -eq $PID -and [DateTimeOffset]::Parse($_.Utc) -ge $start })
+    if ($records.Count -ne 1) { throw "Expected one new bridge lifecycle record; found $($records.Count)." }
+    $record = $records[0]
+    $expected = if ($Case -in 'Decline','Accept') { 1 } else { 0 }
+    $expectedExit = if ($Case -in 'Decline','No') { 1 } else { 0 }
+    $childOK = if ($Case -in 'Accept','Yes') { [IO.File]::Exists((Join-Path $project 'child-check.ok')) } else { $null }
+    $envOK = Test-ProbeEnvironmentSnapshot -Snapshot $before
+    $remaining = @(Get-Runspace | Where-Object { $_.Name -like 'MarchSignal.Npm.*' -or $_.Name -like 'MarchSignal.ReadHost.*' }).Count
+    $modeOK = if ($Case -eq 'Passthrough') { $record.Mode -eq 'Passthrough' -and -not $record.Ready -and $record.StopReason -eq 'NotStarted' } else { $record.Mode -eq 'Bridge' -and $record.Ready -and $record.StopReason -eq 'ParentFinished' }
+    $pass = $modeOK -and -not $record.ErrorType -and $exitCode -eq $expectedExit -and $record.BeginCount -eq $expected -and
+        $record.EndCount -eq $expected -and $record.ActiveAtExit -eq 0 -and $record.MonitorStarts -eq $expected -and
+        $record.MonitorStops -eq $expected -and $childOK -ne $false -and $envOK -and $remaining -eq 0
+    [pscustomobject]@{
+        Launcher=$Launcher; Case=$Case; NativeExitCode=$exitCode; ChildCheckPassed=$childOK
+        EnvironmentUnchanged=$envOK; RemainingRunspaces=$remaining; Lifecycle=$record; Pass=[bool]$pass
+    } | ConvertTo-Json -Depth 6 | Write-Host
+    if (-not $pass) { throw 'Runtime adapter contract failed; retain output. Foreground success must be checked separately.' }
+    Write-Host 'PASS: Installed runtime adapter contract.'
+} finally {
+    if ($pushed) { Pop-Location }
+    if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
+    $global:LASTEXITCODE = $oldExit
+}

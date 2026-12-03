@@ -35,6 +35,8 @@
     if (typeof actual.read !== 'function' || !require.cache[resolved]) return;
     const norm = p=>p.replace(/\\/g,'/').toLowerCase();
     const callers = [norm(entry),norm(real(entry))];
+    const initialFormatter = Error.prepareStackTrace;
+    const initialCapture = Error.captureStackTrace;
     let sequence = 0;
     let recording = true;
     function record(event,id) {
@@ -48,7 +50,8 @@
     function wrappedRead(...args) {
       let eligible = false;
       try {
-        if (typeof Error.prepareStackTrace !== 'function' && recording && sequence < 64 &&
+        if (Error.prepareStackTrace === initialFormatter && Error.captureStackTrace === initialCapture &&
+            recording && sequence < 64 &&
             process.stdin.isTTY && process.stdout.isTTY) {
           const stack = {};
           Error.captureStackTrace(stack,wrappedRead);

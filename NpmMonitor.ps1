@@ -13,6 +13,7 @@ $previousLines = @()
 $activeAtExit = 0
 $starts = 0
 $stops = 0
+$readyObserved = $false
 $beginCount = 0
 $endCount = 0
 $monitorIds = [System.Collections.Generic.List[string]]::new()
@@ -39,6 +40,7 @@ try {
         if ($null -ne $snapshot) {
             $state = Get-MarchSignalNpmTraceState -Snapshot $snapshot -PreviousLines $previousLines
             $previousLines = $state.Lines
+            $readyObserved = ($state.ProcessId -gt 0)
             $beginCount = $state.BeginCount
             $endCount = $state.EndCount
             $activeAtExit = $state.ActiveId
@@ -72,6 +74,7 @@ try {
     }
 }
 [pscustomobject]@{
+    Ready = $readyObserved
     BeginCount = $beginCount
     EndCount = $endCount
     ActiveAtExit = $activeAtExit

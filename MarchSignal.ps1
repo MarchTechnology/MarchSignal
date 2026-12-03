@@ -4,6 +4,7 @@ try {
     . "$PSScriptRoot\ConsoleWindow.ps1"
     . "$PSScriptRoot\Interaction.ps1"
     . "$PSScriptRoot\ReadHost.ps1"
+    . "$PSScriptRoot\NpmIntegration.ps1"
     $mnWindow = [MarchSignal.NativeWindowV1]::GetConsoleWindow()
     if ($mnWindow -eq [IntPtr]::Zero -or -not [MarchSignal.NativeWindowV1]::IsWindowVisible($mnWindow)) {
         return # Deliberately do not guess the HWND for pseudoconsole hosts.
@@ -90,13 +91,14 @@ function global:MarchSignal {
     switch ($Command.ToLowerInvariant()) {
         'help' {
             @'
-MarchSignal 1.2.0 - PowerShell notifications
+MarchSignal 1.3.0-rc.1 - PowerShell notifications
   MarchSignal status
   MarchSignal enable | disable
   MarchSignal edit | reload
   MarchSignal update
   MarchSignal test success | failed | action | focus
   Invoke-MarchSignalInteraction { <operation> }
+  Invoke-MarchSignalNpm -NodeExe <path> -CliPath <path> -ArgumentList <array>
   MarchSignal -h
 Use test action to simulate the Git retry hook without deleting anything.
 Use test focus to send a clickable notification after 5 seconds.
@@ -104,7 +106,7 @@ Use test focus to send a clickable notification after 5 seconds.
         }
         'status' {
             [pscustomobject]@{
-                Version = '1.2.0'
+                Version = '1.3.0-rc.1'
                 ConfigPath = $path
                 Enabled = $global:MarchSignalConfig.Enabled
                 MinimumSeconds = $global:MarchSignalConfig.MinimumSeconds
@@ -114,6 +116,7 @@ Use test focus to send a clickable notification after 5 seconds.
                 ReadHostEnabled = $global:MarchSignalConfig.ReadHostEnabled
                 ReadHostHookActive = (Test-MarchSignalReadHostHook)
                 InteractionEnabled = $global:MarchSignalConfig.InteractionEnabled
+                NpmAdapterAvailable = [bool](Get-Command Invoke-MarchSignalNpm -CommandType Function -ErrorAction Ignore)
                 ReminderSeconds = $global:MarchSignalConfig.ReminderSeconds
                 ShowCommandLine = $global:MarchSignalConfig.ShowCommandLine
                 ShowGitQuestion = $global:MarchSignalConfig.ShowGitQuestion

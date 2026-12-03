@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0-rc.1 (experimental)
+
+- Explicit cooperative npm/npx native launch adapter, exact-version and fingerprint gates, isolated per-invocation context, existing interaction monitor reuse and metadata-only lifecycle logging. No automatic launcher replacement.
+- Foreground diagnostics distinguish input guard status and fixed window classes; existing focus policy retained.
+- Windows runtime and installer rollback acceptance pending.
+
 ## 1.2.0
 
 - Add opt-in `Invoke-MarchSignalInteraction` for caller-declared scopes, independent `InteractionEnabled` configuration, neutral INTERACTION notifications and nested-scope coalescing.

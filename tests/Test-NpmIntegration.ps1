@@ -15,6 +15,7 @@ function global:Start-MarchSignalNpmBridge {
     return @{Flags=@('--env-file=fixture','--require=fixture')}
 }
 function global:Stop-MarchSignalNpmBridge { $script:stops++ }
+function global:Write-MarchSignalNpmLifecycle {}
 function global:Invoke-NpmNativeFixture {
     $script:launches++
     $script:observed = @($args)

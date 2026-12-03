@@ -1,5 +1,5 @@
 # Cooperative native launch adapter. No replacement of node/npm/npx commands.
-# Source candidate: not loaded by the stable profile or installer yet.
+# Explicit opt-in adapter, loaded by the candidate profile; never replaces user launchers.
 function global:Test-MarchSignalNpmEligibility {
     param([string]$NodeExe,[string]$CliPath,[AllowEmptyCollection()][string[]]$ArgumentList)
     if (-not $IsWindows -or $Host.Name -ne 'ConsoleHost' -or [Console]::IsInputRedirected -or [Console]::IsOutputRedirected) { return $false }
@@ -30,7 +30,7 @@ function global:Stop-MarchSignalNpmBridge {
         if ($Bridge.Stop) { $Bridge.Stop.Set() }
         if ($Bridge.Async) {
             if (-not $Bridge.Async.AsyncWaitHandle.WaitOne(8000)) { $Bridge.Worker.Stop() }
-            $null = $Bridge.Worker.EndInvoke($Bridge.Async)
+            $Bridge.Result = @($Bridge.Worker.EndInvoke($Bridge.Async))
         }
     } catch {} finally {
         try { if ($Bridge.Worker) { $Bridge.Worker.Dispose() } } catch {}
@@ -45,7 +45,7 @@ function global:Stop-MarchSignalNpmBridge {
 function global:Start-MarchSignalNpmBridge {
     param([string]$CliPath,[string]$AdapterRoot)
     $oldExit = $global:LASTEXITCODE
-    $bridge = @{ Directory=$null; Stop=$null; Ready=$null; Runspace=$null; Worker=$null; Async=$null; Flags=@() }
+    $bridge = @{ Directory=$null; Stop=$null; Ready=$null; Runspace=$null; Worker=$null; Async=$null; Flags=@(); Result=@() }
     $started = $false
     try {
         $root = Split-Path -Parent (Split-Path -Parent $CliPath)
@@ -90,6 +90,36 @@ function global:Start-MarchSignalNpmBridge {
     }
 }
 
+# Metadata only; logging is best-effort and cannot change native exit/output.
+function global:Write-MarchSignalNpmLifecycle {
+    param([hashtable]$Bridge)
+    $oldExit = $global:LASTEXITCODE
+    try {
+        $result = if ($null -ne $Bridge -and @($Bridge.Result).Count -eq 1) { $Bridge.Result[0] } else { $null }
+        $record = [ordered]@{
+            Utc = [DateTime]::UtcNow.ToString('o')
+            Pid = $PID
+            Mode = if ($null -eq $Bridge) { 'Passthrough' } else { 'Bridge' }
+            Ready = [bool]$result.Ready
+            BeginCount = [int]$result.BeginCount
+            EndCount = [int]$result.EndCount
+            ActiveAtExit = [int]$result.ActiveAtExit
+            MonitorStarts = [int]$result.MonitorStarts
+            MonitorStops = [int]$result.MonitorStops
+            MonitorIds = @($result.MonitorIds | Where-Object { $_ -cmatch '^mi-[0-9a-f]{13}$' })
+            StopReason = if ($null -eq $Bridge) { 'NotStarted' } elseif ($null -eq $result) { 'NoResult' } else { [string]$result.StopReason }
+            ErrorType = if ($null -eq $result) { $null } else { $result.ErrorType }
+        }
+        $dir = Join-Path $env:LOCALAPPDATA 'MarchSignal'
+        $null = [IO.Directory]::CreateDirectory($dir)
+        $line = ($record | ConvertTo-Json -Depth 3 -Compress) + [Environment]::NewLine
+        for ($i=0;$i -lt 3;$i++) {
+            try { [IO.File]::AppendAllText((Join-Path $dir 'npm-bridge.log'),$line); break }
+            catch [IO.IOException] { if ($i -lt 2) { [Threading.Thread]::Sleep(20) } }
+        }
+    } catch {} finally { $global:LASTEXITCODE = $oldExit }
+}
+
 # Call at an existing launcher's native invocation point. ArgumentList is explicit;
 # native PowerShell argument-passing mode remains unchanged. Interactive use only.
 function global:Invoke-MarchSignalNpm {
@@ -114,6 +144,7 @@ function global:Invoke-MarchSignalNpm {
     } finally {
         # Never retry the native operation, including nonzero exit, cancellation,
         # or a Node bootstrap error. Preserve the native exit code.
-        if ($null -ne $bridge) { Stop-MarchSignalNpmBridge -Bridge $bridge }
+        try { if ($null -ne $bridge) { Stop-MarchSignalNpmBridge -Bridge $bridge } }
+        finally { Write-MarchSignalNpmLifecycle -Bridge $bridge }
     }
 }
