@@ -101,3 +101,5 @@
 - D053: preserve partial rollback R01-R04 PASS and R09 preflight stop at rc.2; intermediate R05-R08 evidence absent. Resume from verified rc.2 using preserved checkpoint and rc.3 recovery snapshot; no source fix until evidence of defect. No repeat R01-R04.
 
 - D054: accept R05-R07; snapshot hashes pass but raw JSON boolean preflight stops before restore. Validate effective config through hash-verified snapshot loader (default-true keys may be absent); retain raw presence diagnostics and exact config bytes. Resume only R08 then R09-R11; no installer/runtime source changes.
+
+- D055: accept R08 with 22/22 verified files and exact profile/config restoration. Confirm missing InteractionEnabled is a valid default-true config omission, not an installer defect. Restart and run R09-R11 before closing rollback acceptance; retain backups and checkpoint.
