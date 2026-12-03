@@ -47,7 +47,7 @@ if ($args.Count -gt 0 -and $args[0] -ceq 'exec' -and
         }
     }
     # Original native invocation:
-    
+
 '@
     $candidate = [scriptblock]::Create($text.Insert($index,$insertion))
     return $candidate
