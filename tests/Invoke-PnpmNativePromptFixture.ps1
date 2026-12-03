@@ -3,6 +3,7 @@
 param(
     [switch]$SkipEmptyControl,
     [switch]$ObserveConsoleMode,
+    [switch]$TestExplicitScope,
     [ValidateRange(30,600)][int]$InteractiveTimeoutSeconds = 300
 )
 $ErrorActionPreference = 'Stop'
@@ -16,6 +17,8 @@ try {
         -not $status.NpmProfileCooperative -or (Test-Path Env:NODE_OPTIONS)) {
         throw 'Expected active installed rc.3 in interactive console without NODE_OPTIONS.'
     }
+    if ($TestExplicitScope -and ($ObserveConsoleMode -or -not $SkipEmptyControl)) { throw 'Explicit scope test requires -SkipEmptyControl without telemetry.' }
+    if ($TestExplicitScope -and (-not $status.InteractionEnabled -or $global:MarchSignalScopedMonitorActive)) { throw 'Expected enabled interaction and no existing scoped monitor.' }
     if ($ObserveConsoleMode -and $SkipEmptyControl) { throw 'Console-mode comparison requires the empty control.' }
     if ($ObserveConsoleMode -and -not ('MarchSignal.Diagnostics.PnpmConsoleModeProbe' -as [type])) {
         Add-Type -TypeDefinition @'
@@ -283,7 +286,22 @@ namespace MarchSignal.Diagnostics {
     if ($ObserveConsoleMode) {
         Write-Host 'For telemetry only: once the picker is visible, leave it unchecked for about 8 seconds, then press Enter. Decline any further confirmation.' -ForegroundColor Yellow
     }
-    $interactive = Invoke-FixtureNative -Directory $pending -Arguments @('approve-builds') -Interactive -TimeoutMs ($InteractiveTimeoutSeconds * 1000)
+    $scopeLog = Join-Path $env:LOCALAPPDATA 'MarchSignal\readhost-monitor.log'
+    function Get-FixtureScopeTrace {
+        if ([IO.File]::Exists($scopeLog)) {
+            Get-Content -LiteralPath $scopeLog | Where-Object { $_ -match (" PID=" + $PID + " MONITOR=mi-[0-9a-f]{13} EVENT=") }
+        }
+    }
+    $scopeTraceBefore = if ($TestExplicitScope) { @(Get-FixtureScopeTrace) } else { @() }
+    if ($TestExplicitScope) {
+        Write-Host 'EXPLICIT SCOPE ONLY: after the picker appears, switch to Notepad or another ordinary application, wait for INTERACTION, click the toast, then press Enter with no selection.' -ForegroundColor Yellow
+        Write-Host 'Do not approve any build. If the callback fails, return manually and record the failure.'
+        $interactive = Invoke-MarchSignalInteraction {
+            Invoke-FixtureNative -Directory $pending -Arguments @('approve-builds') -Interactive -TimeoutMs ($InteractiveTimeoutSeconds * 1000)
+        }
+    } else {
+        $interactive = Invoke-FixtureNative -Directory $pending -Arguments @('approve-builds') -Interactive -TimeoutMs ($InteractiveTimeoutSeconds * 1000)
+    }
     $interactive | ConvertTo-Json -Depth 8
     if ($interactive.TimedOut) {
         Write-Warning 'Interactive case timed out; child terminated. Continuing post-run audit, not accepting prompt completion.'
@@ -316,6 +334,34 @@ namespace MarchSignal.Diagnostics {
     }
     $integrity | ConvertTo-Json
     if ($integrity.PSObject.Properties.Value -contains $false) { throw 'Existing runtime integrity failed.' }
+    $scopeAudit = $null
+    if ($TestExplicitScope) {
+        $scopeTraceAfter = @(Get-FixtureScopeTrace)
+        $newTrace = @($scopeTraceAfter | Where-Object { $_ -cnotin $scopeTraceBefore })
+        $ids = @($newTrace | ForEach-Object {
+            if ($_ -match ' MONITOR=(mi-[0-9a-f]{13}) EVENT=') { $Matches[1] }
+        } | Sort-Object -Unique)
+        $events = @($newTrace | ForEach-Object {
+            if ($_ -match ' EVENT=([A-Z_]+)') { $Matches[1] }
+        })
+        $scopeAudit = [pscustomobject]@{
+            ExplicitScopeOnly=$true
+            MonitorIds=$ids
+            Events=$events
+            Trace=$newTrace
+            StartCount=@($events | Where-Object { $_ -ceq 'START_REQUEST' }).Count
+            ReadyCount=@($events | Where-Object { $_ -ceq 'READY' }).Count
+            SentCount=@($events | Where-Object { $_ -ceq 'SENT' }).Count
+            RemovedCount=@($events | Where-Object { $_ -ceq 'REMOVED' }).Count
+            StoppedCount=@($events | Where-Object { $_ -ceq 'STOPPED' }).Count
+            DisposedCount=@($events | Where-Object { $_ -ceq 'DISPOSED' }).Count
+            Errors=@($events | Where-Object { $_ -match 'ERROR|TIMEOUT|TARGET_INVALID|DISABLED' }).Count
+            ScopeInactive=(-not $global:MarchSignalScopedMonitorActive)
+            RemainingMonitorRunspaces=@(Get-Runspace | Where-Object { $_.Name -like 'MarchSignal.ReadHost.*' -or $_.Name -like 'MarchSignal.Npm.*' }).Count
+        }
+        $scopeAudit | ConvertTo-Json -Depth 8
+        Write-Host 'Callback acceptance requires operator evidence; SENT is not proof of visible toast or activation.'
+    }
     Remove-Item -LiteralPath $work -Recurse -Force
     if (Test-Path -LiteralPath $work) { throw 'Temporary fixture cleanup failed.' }
     $work = $null
@@ -337,6 +383,16 @@ namespace MarchSignal.Diagnostics {
     }
     if ($interactive.TimedOut -or $interactive.ExitCode -ne 0) {
         throw 'Interactive completion not accepted; integrity and cleanup were verified separately.'
+    }
+    if ($TestExplicitScope) {
+        if ($scopeAudit.MonitorIds.Count -ne 1 -or $scopeAudit.StartCount -ne 1 -or
+            $scopeAudit.ReadyCount -ne 1 -or $scopeAudit.SentCount -lt 1 -or
+            $scopeAudit.RemovedCount -ne 1 -or $scopeAudit.StoppedCount -ne 1 -or
+            $scopeAudit.DisposedCount -ne 1 -or $scopeAudit.Errors -ne 0 -or
+            -not $scopeAudit.ScopeInactive -or $scopeAudit.RemainingMonitorRunspaces -ne 0) {
+            throw 'Explicit scope monitor lifecycle not accepted; fixture cleanup already verified.'
+        }
+        Write-Host 'PASS: Explicit pnpm scope lifecycle; visual toast and callback require operator evidence.'
     }
     Write-Host 'PASS: Native prompt fixture completed and cleaned up. Manual prompt evidence required; automatic detection not tested.'
 } finally {
