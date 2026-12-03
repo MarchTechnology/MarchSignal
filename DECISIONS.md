@@ -17,3 +17,5 @@
 - D011: M3-B accepted. Deliver only explicit opt-in interaction scopes in the candidate; do not claim automatic prompt detection. Separate config and neutral notification label, one scope monitor for nested operations in the same runspace. Defer generic host interception until a reliable supported extension point is established. Main unchanged.
 
 - D012: M3-C and M3-D acceptance passed. Promote the explicit scope feature to v1.2.0 with unchanged accepted runtime logic except two version labels. Do not claim transparent prompt detection or universal reliability; generic host interception remains deferred. Require final local source/install/smoke and annotated tag, not hosted CI. M4 prioritizes application-specific automatic integration.
+
+- D013: record final v1.2.0 acceptance; M3 complete for explicit scopes. Plan update availability notification after planned interaction features stabilize. Prefer cached, non-blocking checks of published stable tags from official origin, terminal output, no auto-update and no routine Actions. Command names, interval and UI remain proposals; no implementation in stable v1.2.0.
