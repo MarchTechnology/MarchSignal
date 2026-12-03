@@ -90,7 +90,7 @@ function global:MarchSignal {
     switch ($Command.ToLowerInvariant()) {
         'help' {
             @'
-MarchSignal 1.1.0-rc.1 - PowerShell notifications
+MarchSignal 1.1.0-rc.2 - PowerShell notifications
   MarchSignal status
   MarchSignal enable | disable
   MarchSignal edit | reload
@@ -103,7 +103,7 @@ Use test focus to send a clickable notification after 5 seconds.
         }
         'status' {
             [pscustomobject]@{
-                Version = '1.1.0-rc.1'
+                Version = '1.1.0-rc.2'
                 ConfigPath = $path
                 Enabled = $global:MarchSignalConfig.Enabled
                 MinimumSeconds = $global:MarchSignalConfig.MinimumSeconds

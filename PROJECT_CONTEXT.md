@@ -7,3 +7,5 @@ Original evidence: stable installer smoke tests 3/3, all foreground activations 
 Current phase: all nine M1 primary tests PASS after isolated F13 retest, including receiver handover and focus. M2 candidate testing may proceed on feat/read-host. Rollback and hosted CI remain unverified release gates; main stays on version 1.0.2. See MILESTONES.md for evidence. Keep unrelated profile customizations (MarchJson, FNM, Oh My Posh) intact. Use this document and milestones for cross-session context. Do not publish local profile contents, credentials or user logs.
 
 On feat/read-host: candidate 1.1.0-rc.1 adds the native Read-Host proxy and isolated lifetime monitor. No Windows runtime result for this candidate yet.
+
+M2 update: rc.1 runtime 9/15 PASS, F17–F22 failed. Candidate rc.2 uses a separate runspace inside the interactive process rather than hidden child pwsh. Focus algorithm unchanged; callback payload extended only for Read-Host. Inspect readhost-monitor.log and callback-focus.log for correlated MONITOR IDs. No user input contents in monitor logs. Runtime acceptance pending.

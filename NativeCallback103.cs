@@ -121,13 +121,16 @@ namespace MarchSignal {
             int receiver = Environment.ProcessId;
             int targetPid = 0;
             string kind = "UNKNOWN";
+            string monitor = "-";
             try {
                 if (args == null) return;
                 string payload = args.GetType().GetProperty("Argument").GetValue(args) as string;
                 if (payload == null) return;
-                var match = Regex.Match(payload, @"\Amarchsignal-direct:(completion|action)/([0-9a-f]{32})\z", RegexOptions.CultureInvariant);
+                var match = Regex.Match(payload, @"\Amarchsignal-direct:(completion|action|readhost)/([0-9a-f]{32})(?:/(mr-[0-9a-f]{13}))?\z", RegexOptions.CultureInvariant);
                 if (!match.Success) return;
                 kind = match.Groups[1].Value.ToUpperInvariant();
+                if ((kind == "READHOST") != match.Groups[3].Success) return;
+                if (match.Groups[3].Success) monitor = match.Groups[3].Value;
                 string token = match.Groups[2].Value;
                 string recordPath = Path.Combine(directory, "sessions", token + ".json");
                 using (var json = JsonDocument.Parse(File.ReadAllText(recordPath))) {
@@ -145,12 +148,12 @@ namespace MarchSignal {
                         // No PowerShell commands, scriptblocks or runspace are invoked here.
                         var result = NativeActivation103.Focus(hwnd, expectedOwner);
                         WriteLog(String.Format(CultureInfo.InvariantCulture,
-                            "{0} MODE=DOTNET KIND={1} RECEIVER={2} TARGET_PID={3} TARGET_HWND={4} FocusReturn={5} Foreground={6} VERIFIED={7} ATTEMPTS={8} RETURNS={9} InitialForeground={10} ElapsedMs={11} Reason={12} Received={13} Thread={14}",
-                            Time(DateTime.Now),kind,receiver,targetPid,hwnd,result.Accepted,result.Foreground,result.Verified,result.Attempts,result.Returns,result.InitialForeground,result.ElapsedMs,result.Reason,Time(received),Environment.CurrentManagedThreadId));
+                            "{0} MODE=DOTNET KIND={1} RECEIVER={2} TARGET_PID={3} TARGET_HWND={4} FocusReturn={5} Foreground={6} VERIFIED={7} ATTEMPTS={8} RETURNS={9} InitialForeground={10} ElapsedMs={11} Reason={12} Received={13} Thread={14} MONITOR={15}",
+                            Time(DateTime.Now),kind,receiver,targetPid,hwnd,result.Accepted,result.Foreground,result.Verified,result.Attempts,result.Returns,result.InitialForeground,result.ElapsedMs,result.Reason,Time(received),Environment.CurrentManagedThreadId,monitor));
                     }
                 }
             } catch (Exception ex) {
-                WriteLog(String.Format(CultureInfo.InvariantCulture,"{0} MODE=DOTNET KIND={1} RECEIVER={2} TARGET_PID={3} VERIFIED=False ERROR={4}",Time(DateTime.Now),kind,receiver,targetPid,ex.GetBaseException().Message.Replace('\r',' ').Replace('\n',' ')));
+                WriteLog(String.Format(CultureInfo.InvariantCulture,"{0} MODE=DOTNET KIND={1} RECEIVER={2} TARGET_PID={3} MONITOR={4} VERIFIED=False ERROR={5}",Time(DateTime.Now),kind,receiver,targetPid,monitor,ex.GetBaseException().Message.Replace('\r',' ').Replace('\n',' ')));
             }
         }
     }

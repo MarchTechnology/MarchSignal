@@ -1,32 +1,72 @@
-# Hidden helper; stdin is a lifetime pipe, NOT the user's input stream.
-param([Parameter(Mandatory)][string]$Token)
+# Independent in-process runspace. No host input, prompt text or answer.
+param(
+    [Parameter(Mandatory)][string]$Token,
+    [Parameter(Mandatory)][Threading.ManualResetEventSlim]$StopSignal,
+    [Parameter(Mandatory)][string]$Id
+)
 $ErrorActionPreference = 'Stop'
 $sent = $false
-$id = 'mr-' + [guid]::NewGuid().ToString('N').Substring(0,13)
-$pipe = $null
+$sequence = 0
+$stage = 'INIT'
+function Write-Trace([string]$Event,[string]$Detail = '') {
+    try {
+        $dir = Join-Path $env:LOCALAPPDATA 'MarchSignal'
+        $null = [IO.Directory]::CreateDirectory($dir)
+        $line = '{0:yyyy-MM-dd HH:mm:ss.fff} PID={1} MONITOR={2} EVENT={3} {4}' -f (Get-Date),$PID,$Id,$Event,$Detail
+        for ($attempt=0; $attempt -lt 3; $attempt++) {
+            try {
+                [IO.File]::AppendAllText((Join-Path $dir 'readhost-monitor.log'),$line.TrimEnd() + [Environment]::NewLine)
+                break
+            } catch [IO.IOException] { if ($attempt -lt 2) { [Threading.Thread]::Sleep(20) } }
+        }
+    } catch {}
+}
 try {
-    if ($Token -cnotmatch '^[0-9a-f]{32}$') { return }
-    $pipe = [Console]::OpenStandardInput()
-    $stop = $pipe.ReadAsync([byte[]]::new(1), 0, 1)
-    if ($stop.IsCompleted) { return }
+    if ($Token -cnotmatch '^[0-9a-f]{32}$' -or $Id -cnotmatch '^mr-[0-9a-f]{13}$') { return }
+    Write-Trace 'STARTED'
+    if ($StopSignal.IsSet) { return }
     . "$PSScriptRoot\ConsoleWindow.ps1"
     . "$PSScriptRoot\Interaction.ps1"
     $c = Get-MarchSignalConfig
-    if (-not $c.Enabled -or -not $c.ReadHostEnabled) { return }
+    if (-not $c.Enabled -or -not $c.ReadHostEnabled) { Write-Trace 'DISABLED'; return }
+    $stage = 'IMPORT'
+    # Runspace-local commands; the native callback registration is process-wide.
+    Import-Module BurntToast -MinimumVersion 1.1.0 -ErrorAction Stop
+    if (-not [MarchSignal.DirectToast103]::Registered) { throw 'Parent callback not registered.' }
+    $stage = 'POLL'
     $next = [datetime]::MinValue
-    while (-not $stop.IsCompleted) {
+    $last = $null
+    Write-Trace 'READY'
+    while (-not $StopSignal.IsSet) {
         $target = Get-MarchSignalTarget -Token $Token
-        if ($null -eq $target) { break }
-        if ((Test-MarchSignalUnfocused -Window $target) -and [datetime]::UtcNow -ge $next -and -not $stop.IsCompleted) {
-            Show-MarchSignalToast -Token $Token -Title 'ACTION REQUIRED - PowerShell' -Message 'Read-Host is waiting for your input.' -Detail 'Click to return to PowerShell' -Id $id -Action
-            $sent = $true
-            $next = if ($c.ReminderSeconds -gt 0) { [datetime]::UtcNow.AddSeconds($c.ReminderSeconds) } else { [datetime]::MaxValue }
+        if ($null -eq $target) { Write-Trace 'TARGET_INVALID'; break }
+        $foreground = [MarchSignal.NativeWindowV1]::GetForegroundWindow()
+        $unfocused = [MarchSignal.NativeWindowV1]::IsWindowVisible($target) -and $foreground -ne $target
+        if ($null -eq $last -or $last -ne $unfocused) {
+            Write-Trace 'FOCUS' "UNFOCUSED=$unfocused TARGET_HWND=$target FOREGROUND=$foreground"
+            $last = $unfocused
         }
-        Start-Sleep -Milliseconds 250
+        # Do not show while foreground is unknown (e.g. during a window transition).
+        if ($unfocused -and $foreground -ne [IntPtr]::Zero -and [datetime]::UtcNow -ge $next -and -not $StopSignal.IsSet) {
+            $stage = 'SEND'
+            $sequence++
+            Write-Trace 'SEND_REQUEST' "SEQ=$sequence"
+            Show-MarchSignalToast -Token $Token -Title 'ACTION REQUIRED - PowerShell' -Message 'Read-Host is waiting for your input.' -Detail 'Click to return to PowerShell' -Id $Id -Action -ReadHost
+            $sent = $true
+            Write-Trace 'SENT' "SEQ=$sequence"
+            $next = if ($c.ReminderSeconds -gt 0) { [datetime]::UtcNow.AddSeconds($c.ReminderSeconds) } else { [datetime]::MaxValue }
+            $stage = 'POLL'
+        }
+        $null = $StopSignal.Wait(250)
     }
 } catch {
-    # No prompt text, answer, credentials or command line are logged here.
+    Write-Trace 'ERROR' ('STAGE=' + $stage + ' TYPE=' + $_.Exception.GetType().Name)
 } finally {
-    if ($sent) { Remove-MarchSignalToast -Id $id }
-    if ($pipe) { $pipe.Dispose() }
+    if ($sent) {
+        try {
+            Remove-BTNotification -UniqueIdentifier $Id -ErrorAction Stop
+            Write-Trace 'REMOVED'
+        } catch { Write-Trace 'REMOVE_ERROR' ('TYPE=' + $_.Exception.GetType().Name) }
+    }
+    Write-Trace 'STOPPED'
 }

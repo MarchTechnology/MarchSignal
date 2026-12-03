@@ -12,3 +12,7 @@
 10. Read-Host feature branch: ordinary, AsSecureString, MaskInput, Ctrl+C, focused suppression, 60-second reminders, no leaked prompt/answer, completion/Git regression.
 
 Source checks do not establish desktop behavior. Record exact commit and outcomes in milestones.
+
+## rc.2 Read-Host diagnostic gate
+
+Restart all consoles and clear old notifications. Run one plain Read-Host test, switch to a browser, click the new ACTION REQUIRED toast before returning manually or typing, and verify the answer. If no toast or no focus, record which. Inspect readhost-monitor.log (START_REQUEST, STARTED, READY, FOCUS, SENT, STOP_REQUEST, REMOVED, STOPPED, DISPOSED) and callback-focus.log (KIND=READHOST, same MONITOR ID, VERIFIED and Reason). An ALREADY_FOCUSED record alone does not prove the click moved focus. Get-Runspace should show no MarchSignal.ReadHost.* runspaces after the prompt; repeat F18–F22 and completion/Git regression only after F17 passes. Use dummy secrets only. Do not expose prompt or answer text in diagnostics.

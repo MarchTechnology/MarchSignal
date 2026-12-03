@@ -35,7 +35,7 @@ function Initialize-MarchSignalDirectActivation {
 }
 
 function Show-MarchSignalToast {
-    param([string]$Token, [string]$Title, [string]$Message, [string]$Detail, [string]$Id, [switch]$Action)
+    param([string]$Token, [string]$Title, [string]$Message, [string]$Detail, [string]$Id, [switch]$Action, [switch]$ReadHost)
     if ($Token -cnotmatch '^[0-9a-f]{32}$') { throw 'Invalid session token.' }
     Initialize-MarchSignalDirectActivation
     $binding = New-BTBinding -Children @(
@@ -45,7 +45,28 @@ function Show-MarchSignalToast {
     )
     $visual = New-BTVisual -BindingGeneric $binding
     $kind = if ($Action) { 'action' } else { 'completion' }
-    $params = @{ Visual = $visual; ActivationType = 'Foreground'; Launch = "marchsignal-direct:${kind}/$Token"; ErrorAction = 'Stop' }
+    $launch = "marchsignal-direct:${kind}/$Token"
+    if ($ReadHost) {
+        if (-not $Action -or $Id -cnotmatch '^mr-[0-9a-f]{13}
+    if ($Action) { $params.Duration = 'Long' }
+    $content = New-BTContent @params
+    $null = Submit-BTNotification -Content $content -UniqueIdentifier $Id -ExpirationTime (Get-Date).AddHours(12) -ErrorAction Stop
+}
+
+function Remove-MarchSignalToast {
+    param([string]$Id)
+    try { Remove-BTNotification -UniqueIdentifier $Id -ErrorAction Stop } catch { }
+}
+
+function Get-MarchSignalProject {
+    $name = Split-Path -Path $PWD.Path -Leaf
+    if ([string]::IsNullOrWhiteSpace($name)) { return $PWD.Path }
+    return $name
+}
+) { throw 'Invalid Read-Host notification.' }
+        $launch = "marchsignal-direct:readhost/$Token/$Id"
+    }
+    $params = @{ Visual = $visual; ActivationType = 'Foreground'; Launch = $launch; ErrorAction = 'Stop' }
     if ($Action) { $params.Duration = 'Long' }
     $content = New-BTContent @params
     $null = Submit-BTNotification -Content $content -UniqueIdentifier $Id -ExpirationTime (Get-Date).AddHours(12) -ErrorAction Stop

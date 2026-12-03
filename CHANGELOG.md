@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0-rc.2 (experimental)
+
+- Replace hidden Read-Host monitor process with an isolated in-process runspace.
+- Add monitor lifecycle, focus transition, send and removal diagnostics; correlate readhost activation using monitor ID.
+- Preserve existing completion/Git payloads and foreground algorithm.
+- rc.1 native input semantics passed; notification behavior failed. Runtime retest required.
+
 ## 1.1.0-rc.1 (experimental)
 
 - Add Read-Host proxy and isolated input monitor; preserve native secure/masked input.

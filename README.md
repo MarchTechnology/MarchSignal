@@ -4,7 +4,7 @@ Windows PowerShell command completion and interaction notifications by MarchTech
 
 ## Status
 
-Version 1.1.0-rc.1 is the experimental Read-Host branch based on the renamed 1.0.2 baseline. Validate the baseline first. This branch is not stable.
+Version 1.1.0-rc.2 is the experimental Read-Host branch based on the renamed 1.0.2 baseline. Validate the baseline first. This branch is not stable.
 
 ## Requirements
 
@@ -62,4 +62,4 @@ See [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) and [MILESTONES.md](MILESTONES.md).
 
 ## Experimental Read-Host
 
-The proxy derives native cmdlet parameter metadata and delegates input to Microsoft.PowerShell.Utility\\Read-Host. An independent hidden monitor receives only a session token and a lifetime pipe. It detects loss of console focus, posts an action toast and repeats it using ReminderSeconds. Closing the pipe signals prompt completion/cancellation. No prompt text or answer is passed to the helper. Existing custom Read-Host commands are preserved. Set ReadHostEnabled to false in config.json and run MarchSignal reload to suppress the feature. Module-qualified Read-Host bypasses the proxy. Confirmation prompts and mandatory-parameter prompts are not included. Run F17–F22 in the test plan before merging.
+The proxy derives native cmdlet parameter metadata and delegates input to Microsoft.PowerShell.Utility\\Read-Host. An independent in-process runspace receives only a session token, a monitor ID and a stop signal. It detects loss of console focus, posts an action toast and repeats it using ReminderSeconds. The proxy signals completion/cancellation and disposes the monitor. No hidden PowerShell child process and no prompt text or answer is passed to the monitor. Diagnostics are in `%LOCALAPPDATA%/MarchSignal/readhost-monitor.log`; callback lines have KIND=READHOST and MONITOR. Runtime verification is pending. Existing custom Read-Host commands are preserved. Set ReadHostEnabled to false in config.json and run MarchSignal reload to suppress the feature. Module-qualified Read-Host bypasses the proxy. Confirmation prompts and mandatory-parameter prompts are not included. Run F17–F22 in the test plan before merging.

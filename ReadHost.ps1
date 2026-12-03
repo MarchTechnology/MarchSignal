@@ -1,42 +1,80 @@
-# Opt-out proxy for the native Read-Host cmdlet. Never inspect the prompt or answer.
+# Native Read-Host proxy. Monitor has its own runspace, not its own process.
+# Neither prompt text nor answer is passed to the monitor.
+function global:Write-MarchSignalReadHostTrace {
+    param([string]$Id,[string]$Event,[string]$Detail = '')
+    try {
+        $dir = Join-Path $env:LOCALAPPDATA 'MarchSignal'
+        $null = [IO.Directory]::CreateDirectory($dir)
+        $line = '{0:yyyy-MM-dd HH:mm:ss.fff} PID={1} MONITOR={2} EVENT={3} {4}' -f (Get-Date),$PID,$Id,$Event,$Detail
+        for ($attempt = 0; $attempt -lt 3; $attempt++) {
+            try {
+                [IO.File]::AppendAllText((Join-Path $dir 'readhost-monitor.log'),$line.TrimEnd() + [Environment]::NewLine)
+                break
+            } catch [IO.IOException] {
+                if ($attempt -lt 2) { [Threading.Thread]::Sleep(20) }
+            }
+        }
+    } catch {}
+}
+
 function global:Start-MarchSignalReadHostMonitor {
     if (-not $global:MarchSignalConfig.Enabled -or -not $global:MarchSignalConfig.ReadHostEnabled -or [Console]::IsInputRedirected) { return }
     $oldExit = $global:LASTEXITCODE
-    $process = $null
+    $id = 'mr-' + [guid]::NewGuid().ToString('N').Substring(0,13)
+    $runspace = $null
+    $worker = $null
+    $signal = $null
     try {
-        # Register before the input blocks this runspace. The .NET delegate is unchanged.
+        # Register the direct callback once in the interactive process before blocking.
         Initialize-MarchSignalDirectActivation
-        $psi = [Diagnostics.ProcessStartInfo]::new()
-        $psi.FileName = Join-Path $PSHOME 'pwsh.exe'
-        $psi.UseShellExecute = $false
-        $psi.CreateNoWindow = $true
-        $psi.RedirectStandardInput = $true
-        $psi.RedirectStandardOutput = $true
-        $psi.RedirectStandardError = $true
-        foreach ($arg in @('-NoLogo','-NoProfile','-NonInteractive','-File', (Join-Path $global:MarchSignalRoot 'ReadHostMonitor.ps1'), '-Token', $global:MarchSignalSessionToken)) {
-            $psi.ArgumentList.Add($arg)
-        }
-        $process = [Diagnostics.Process]::Start($psi)
-        $null = $process.StandardOutput.ReadToEndAsync()
-        $null = $process.StandardError.ReadToEndAsync()
-        return $process
+        $signal = [Threading.ManualResetEventSlim]::new($false)
+        $runspace = [runspacefactory]::CreateRunspace([System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault2())
+        $runspace.Name = "MarchSignal.ReadHost.$id"
+        $runspace.ApartmentState = [Threading.ApartmentState]::MTA
+        $runspace.ThreadOptions = [System.Management.Automation.Runspaces.PSThreadOptions]::ReuseThread
+        $runspace.Open()
+        $worker = [powershell]::Create()
+        $worker.Runspace = $runspace
+        $null = $worker.AddCommand((Join-Path $global:MarchSignalRoot 'ReadHostMonitor.ps1'))
+        $null = $worker.AddParameter('Token',$global:MarchSignalSessionToken)
+        $null = $worker.AddParameter('StopSignal',$signal)
+        $null = $worker.AddParameter('Id',$id)
+        Write-MarchSignalReadHostTrace -Id $id -Event 'START_REQUEST'
+        $async = $worker.BeginInvoke()
+        return @{ Id=$id; Worker=$worker; Runspace=$runspace; Signal=$signal; Async=$async }
     } catch {
-        if ($process) {
-            try { $process.StandardInput.Close() } catch {}
-            $process.Dispose()
-        }
-        # A notification failure must not prevent the normal prompt.
-        Write-Verbose "MarchSignal Read-Host monitor: $($_.Exception.Message)"
+        Write-MarchSignalReadHostTrace -Id $id -Event 'START_ERROR' -Detail ('TYPE=' + $_.Exception.GetType().Name)
+        if ($signal) { $signal.Set() }
+        if ($worker) { $worker.Dispose() }
+        if ($runspace) { $runspace.Dispose() }
+        if ($signal) { $signal.Dispose() }
+        # Failure must not prevent native input.
     } finally { $global:LASTEXITCODE = $oldExit }
 }
 function global:Stop-MarchSignalReadHostMonitor {
-    param([Diagnostics.Process]$Monitor)
+    param([hashtable]$Monitor)
     if ($null -eq $Monitor) { return }
+    $oldExit = $global:LASTEXITCODE
     try {
-        # EOF signals the independent monitor to remove its toast and exit.
-        $Monitor.StandardInput.Close()
-        $null = $Monitor.WaitForExit(1000)
-    } catch {} finally { $Monitor.Dispose() }
+        Write-MarchSignalReadHostTrace -Id $Monitor.Id -Event 'STOP_REQUEST'
+        $Monitor.Signal.Set()
+        if (-not $Monitor.Async.AsyncWaitHandle.WaitOne(2000)) {
+            Write-MarchSignalReadHostTrace -Id $Monitor.Id -Event 'STOP_TIMEOUT'
+            $Monitor.Worker.Stop()
+        }
+        $null = $Monitor.Worker.EndInvoke($Monitor.Async)
+        if ($Monitor.Worker.Streams.Error.Count -gt 0) {
+            Write-MarchSignalReadHostTrace -Id $Monitor.Id -Event 'WORKER_ERRORS' -Detail ('COUNT=' + $Monitor.Worker.Streams.Error.Count)
+        }
+    } catch {
+        Write-MarchSignalReadHostTrace -Id $Monitor.Id -Event 'STOP_ERROR' -Detail ('TYPE=' + $_.Exception.GetType().Name)
+    } finally {
+        try { $Monitor.Worker.Dispose() } catch {}
+        try { $Monitor.Runspace.Dispose() } catch {}
+        try { $Monitor.Signal.Dispose() } catch {}
+        Write-MarchSignalReadHostTrace -Id $Monitor.Id -Event 'DISPOSED'
+        $global:LASTEXITCODE = $oldExit
+    }
 }
 function global:Test-MarchSignalReadHostHook {
     $cmd = Get-Command Read-Host -ErrorAction Ignore
