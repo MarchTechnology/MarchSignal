@@ -1,6 +1,9 @@
 # M4-D2-C1: reuse installed trace consumer for fixed synthetic Python fixture.
 [CmdletBinding()]
-param([Parameter(Mandatory)][ValidateSet('Control','Input','Getpass','Eof','Terminate','Interrupt','InterruptAudit')][string]$Case)
+param(
+    [Parameter(Mandatory)][ValidateSet('Control','Input','Getpass','Eof','Terminate','Interrupt','InterruptAudit')][string]$Case,
+    [switch]$Cooperative
+)
 $ErrorActionPreference = 'Stop'
 $oldExit = $global:LASTEXITCODE
 $bridge = $null
@@ -8,6 +11,7 @@ $process = $null
 $started = $false
 $directory = $null
 try {
+    if ($Cooperative -and $Case -notin @('Control','Input','Getpass')) { throw 'Unsupported cooperative fixture case.' }
     $status = MarchSignal status
     if ($Case -eq 'InterruptAudit') {
         $checkpoint = $global:MarchSignalPythonInterruptCheckpoint
@@ -79,7 +83,11 @@ try {
         $sourceText = [IO.File]::ReadAllText((Join-Path $repoRoot $name)) -replace '\r\n',([string][char]10)
         if ($installedText -cne $sourceText) { throw "Installed trace consumer differs: $name" }
     }
-    $probe = Join-Path $PSScriptRoot 'PythonNotificationProbe.py'
+    $probe = if ($Cooperative) {
+        Join-Path $PSScriptRoot 'PythonCooperativeNotificationProbe.py'
+    } else {
+        Join-Path $PSScriptRoot 'PythonNotificationProbe.py'
+    }
     $null = Initialize-MarchSignalDirectActivation
     $directory = Join-Path ([IO.Path]::GetTempPath()) ('MarchSignal-python-' + [guid]::NewGuid().ToString('N'))
     $null = [IO.Directory]::CreateDirectory($directory)
@@ -108,7 +116,11 @@ try {
     $psi.FileName = $python
     $psi.WorkingDirectory = $directory
     $psi.UseShellExecute = $false
-    foreach ($arg in @('-I','-S','-B',$probe,$trace,$Case)) { $psi.ArgumentList.Add($arg) }
+    if (-not $Cooperative) {
+        $psi.ArgumentList.Add('-I')
+        $psi.ArgumentList.Add('-S')
+    }
+    foreach ($arg in @('-B',$probe,$trace,$Case)) { $psi.ArgumentList.Add($arg) }
     $monitorLog = Join-Path $env:LOCALAPPDATA 'MarchSignal\readhost-monitor.log'
     $beforeMonitorLines = @(if ([IO.File]::Exists($monitorLog)) { Get-Content -LiteralPath $monitorLog })
     if ($Case -eq 'Interrupt') {
@@ -228,7 +240,7 @@ try {
         $monitorCleanupVerified -and
         -not ($integrity.PSObject.Properties.Value -contains $false) -and $remaining -eq 0)
     [pscustomobject]@{
-        Case=$Case; ExitCode=$exitCode; TimedOut=$timedOut
+        Case=$Case; Cooperative=[bool]$Cooperative; ExitCode=$exitCode; TimedOut=$timedOut
         TerminationRequested=$terminationRequested; TriggerMonitorId=$triggerMonitorId; MonitorCleanupVerified=$monitorCleanupVerified
         Trace=@($traceRecords); BridgeResult=$result
         CallbackVerified=$callbackVerified; CallbackRecords=$callbackRecords; MonitorRecords=$monitorRecords
