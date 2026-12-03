@@ -62,6 +62,7 @@ if (Test-MarchSignalNpxLiteralInvocation -Statement $MyInvocation.Statement -Arg
                     'Bare' { npx --offline foo-bar }
                     'Quoted' { npx --offline 'local file' }
                     'Dynamic' { $value='dynamic file'; npx --offline $value }
+                    'FixtureFlags' { npx '--offline' '--package=C:\Probe directory\fixture.tgz' '--call=node child-check.cjs' }
                 }
             } 6>&1)
             $code = $global:LASTEXITCODE
@@ -71,7 +72,7 @@ if (Test-MarchSignalNpxLiteralInvocation -Statement $MyInvocation.Statement -Arg
             [pscustomobject]@{ExitCode=$code;RouteCount=$route;Output=($payload -join [Environment]::NewLine)}
         }
     }
-    foreach ($case in @('Bare','Quoted','Dynamic')) {
+    foreach ($case in @('Bare','Quoted','Dynamic','FixtureFlags')) {
         $reference = Invoke-Fixture -Path $basePath -Case $case
         $actual = Invoke-Fixture -Path $candidatePath -Case $case
         $expectedRoute = if ($case -eq 'Dynamic') { 0 } else { 1 }
@@ -79,6 +80,7 @@ if (Test-MarchSignalNpxLiteralInvocation -Statement $MyInvocation.Statement -Arg
             'Bare' { @('--offline','foo-bar') }
             'Quoted' { @('--offline','local file') }
             'Dynamic' { @('--offline','dynamic file') }
+            'FixtureFlags' { @('--offline','--package=C:\Probe directory\fixture.tgz','--call=node child-check.cjs') }
         }
         $decoded = @(ConvertFrom-Json -InputObject $reference.Output)
         $pass = $reference.ExitCode -eq 7 -and $actual.ExitCode -eq 7 -and $reference.RouteCount -eq 0 -and

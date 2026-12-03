@@ -5,14 +5,17 @@ param(
     [Parameter(Mandatory)][ValidateSet('Decline','Accept','No','Yes','Passthrough')][string]$Case,
     [switch]$Cooperative,
     [switch]$ActualNpm,
-    [switch]$PersistentNpm
+    [switch]$PersistentNpm,
+    [switch]$TemporaryNpx
 )
 $ErrorActionPreference = 'Stop'
 if ($ActualNpm -and ($Cooperative -or $Launcher -ne 'npm')) { throw 'ActualNpm requires npm and cannot be combined with Cooperative.' }
+if ($TemporaryNpx -and ($ActualNpm -or $Cooperative -or $PersistentNpm -or $Launcher -ne 'npx')) { throw 'TemporaryNpx requires npx and no other launch mode.' }
 $PSNativeCommandUseErrorActionPreference = $false
 $status = MarchSignal status
 if ($status.Version -notin '1.3.0-rc.1','1.3.0-rc.2') { throw 'Expected installed rc.1 or rc.2.' }
 if ($PersistentNpm -and ($ActualNpm -or $Cooperative -or $Launcher -ne 'npm' -or $status.Version -ne '1.3.0-rc.2' -or -not $status.NpmProfileCooperative -or -not $status.NpmLauncherResolverAvailable)) { throw 'PersistentNpm requires the installed rc.2 cooperative profile.' }
+if ($TemporaryNpx -and ($status.Version -ne '1.3.0-rc.2' -or -not $status.NpmLauncherResolverAvailable)) { throw 'TemporaryNpx requires installed rc.2.' }
 if (-not $IsWindows -or $Host.Name -ne 'ConsoleHost' -or [Console]::IsInputRedirected -or [Console]::IsOutputRedirected) { throw 'Interactive Windows ConsoleHost required.' }
 if ((Test-Path Env:NODE_OPTIONS) -or $env:CI -or @(Get-ChildItem Env: | Where-Object Name -Match '^(npm_config_|MARCHSIGNAL_(NPM_|PROBE_))').Count) { throw 'Existing configuration/diagnostic environment present.' }
 . (Join-Path $PSScriptRoot 'ProbeEnvironment.ps1')
@@ -24,6 +27,11 @@ $nodeExe = Join-Path $nodeDir 'node.exe'
 $root = Join-Path $nodeDir 'node_modules\npm'
 $npmCli = Join-Path $root 'bin\npm-cli.js'
 $entry = if ($Launcher -eq 'npm') { $npmCli } else { Join-Path $root 'bin\npx-cli.js' }
+if ($TemporaryNpx) {
+    . (Join-Path $PSScriptRoot 'NpxInvocationGuard.ps1')
+    . (Join-Path $PSScriptRoot 'NpxRuntimeCandidate.ps1')
+    if ((Get-Command npx -ErrorAction Stop).CommandType -ne 'ExternalScript') { throw 'Original npx must be an external script.' }
+}
 if ($Cooperative -or $ActualNpm) {
     if ($Cooperative -and $Case -eq 'Passthrough') { throw 'Use the original runtime probe for Passthrough; cooperative probe requires a supported fixture.' }
     . (Join-Path (Split-Path -Parent $PSScriptRoot) 'NpmLauncher.ps1')
@@ -71,7 +79,7 @@ console.log('PASS: Package child has no diagnostic context.');
     if ($LASTEXITCODE -ne 0 -or -not [IO.File]::Exists($tar)) { throw 'Fixture pack failed.' }
     $nativeArgs = @()
     if ($Case -eq 'Passthrough') {
-        if ($Launcher -ne 'npm') { throw 'Use npm for Passthrough.' }
+        if ($Launcher -ne 'npm' -and -not $TemporaryNpx) { throw 'Use npm or TemporaryNpx for Passthrough.' }
         $nativeArgs = @('--version')
     } else {
         if ($Launcher -eq 'npm') { $nativeArgs += 'exec' }
@@ -86,7 +94,36 @@ console.log('PASS: Package child has no diagnostic context.');
     }
     $start = [DateTimeOffset]::UtcNow
     $global:LASTEXITCODE = -9999
-    if ($PersistentNpm) {
+    if ($TemporaryNpx) {
+        $originalShimHash = Get-MarchSignalLauncherFingerprint $npx.Source
+        $candidatePath = Join-Path $work 'npx-candidate.ps1'
+        New-MarchSignalNpxRuntimeCandidate -ShimPath $npx.Source -Destination $candidatePath
+        if ($Case -eq 'Passthrough') {
+            # Exercise stock reparse of an actual dynamic invocation.
+            $runner = { $versionFlag = '--version'; npx $versionFlag }
+        } else {
+            # Generate only a literal statement from the harness-owned fixture
+            # arguments. Never evaluate or replay arbitrary user command text.
+            if (-not (Test-MarchSignalLauncherArguments -ArgumentList $nativeArgs)) { throw 'Unsupported synthetic fixture arguments.' }
+            $statement = 'npx ' + (($nativeArgs | ForEach-Object { "'" + $_ + "'" }) -join ' ')
+            if (-not (Test-MarchSignalNpxLiteralInvocation -Statement $statement -ArgumentList $nativeArgs)) { throw 'Synthetic literal fixture rejected.' }
+            $runner = [scriptblock]::Create($statement)
+        }
+        try {
+            & {
+                Set-Alias -Name npx -Value $candidatePath -Scope Local -ErrorAction Stop
+                & $runner
+            }
+        } finally {
+            $actualExit = $global:LASTEXITCODE
+            try {
+                $after = Get-Command npx -ErrorAction Stop
+                if ($after.CommandType -ne 'ExternalScript' -or $after.Source -cne $npx.Source -or
+                    (Get-MarchSignalLauncherFingerprint $after.Source) -cne $originalShimHash) { throw 'Original npx shim or resolution changed.' }
+            } finally { $global:LASTEXITCODE = $actualExit }
+        }
+        Write-Host 'PASS: Original npx resolution and shim fingerprint preserved.'
+    } elseif ($PersistentNpm) {
         npm @nativeArgs
     } elseif ($ActualNpm) {
         $originalCommand = Get-Command npm -CommandType Function -ErrorAction Stop
@@ -126,7 +163,7 @@ console.log('PASS: Package child has no diagnostic context.');
     $records = @(Get-Content -LiteralPath $log -Tail 100 -ErrorAction Stop | ForEach-Object {
         try { ConvertFrom-Json -InputObject $_ -DateKind String } catch {}
     } | Where-Object { $_.Pid -eq $PID -and [DateTimeOffset]::Parse($_.Utc) -ge $start })
-    if (($ActualNpm -or $PersistentNpm) -and $Case -eq 'Passthrough') {
+    if (($ActualNpm -or $PersistentNpm -or $TemporaryNpx) -and $Case -eq 'Passthrough') {
         if ($records.Count -ne 0) { throw 'Original native passthrough unexpectedly invoked adapter.' }
         $record = [pscustomobject]@{Mode='OriginalNative';Ready=$false;BeginCount=0;EndCount=0;ActiveAtExit=0;MonitorStarts=0;MonitorStops=0;MonitorIds=@();StopReason='NotStarted';ErrorType=$null}
     } else {
@@ -138,7 +175,7 @@ console.log('PASS: Package child has no diagnostic context.');
     $childOK = if ($Case -in 'Accept','Yes') { [IO.File]::Exists((Join-Path $project 'child-check.ok')) } else { $null }
     $envOK = Test-ProbeEnvironmentSnapshot -Snapshot $before
     $remaining = @(Get-Runspace | Where-Object { $_.Name -like 'MarchSignal.Npm.*' -or $_.Name -like 'MarchSignal.ReadHost.*' }).Count
-    $modeOK = if ($Case -eq 'Passthrough') { $record.Mode -eq $(if ($ActualNpm -or $PersistentNpm) { 'OriginalNative' } else { 'Passthrough' }) -and -not $record.Ready -and $record.StopReason -eq 'NotStarted' } else { $record.Mode -eq 'Bridge' -and $record.Ready -and $record.StopReason -eq 'ParentFinished' }
+    $modeOK = if ($Case -eq 'Passthrough') { $record.Mode -eq $(if ($ActualNpm -or $PersistentNpm -or $TemporaryNpx) { 'OriginalNative' } else { 'Passthrough' }) -and -not $record.Ready -and $record.StopReason -eq 'NotStarted' } else { $record.Mode -eq 'Bridge' -and $record.Ready -and $record.StopReason -eq 'ParentFinished' }
     $pass = $modeOK -and -not $record.ErrorType -and $exitCode -eq $expectedExit -and $record.BeginCount -eq $expected -and
         $record.EndCount -eq $expected -and $record.ActiveAtExit -eq 0 -and $record.MonitorStarts -eq $expected -and
         $record.MonitorStops -eq $expected -and $childOK -ne $false -and $envOK -and $remaining -eq 0
