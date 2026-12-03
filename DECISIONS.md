@@ -149,3 +149,5 @@
 - D077: accept D2-D2-B1 30/30; stage rc.4 installed explicit Python launcher and module with default-off Boolean configuration, existing hooks preserved, exact snapshot and fresh-session installation gate. No stable release or automatic interception; verify default-off before opt-in and test rollback with rc.4 installer.
 
 - D078: accept B2-A installed rc.4 default-off 22/22; preserve exact rc.3 backup and checkpoint. Enable only PythonIntegrationEnabled and test existing installed probes; npx reload rebuild is expected, per-scenario integrity must remain unchanged. No reinstall, release or production source modification for this gate.
+
+- D079: accept B2-B installed Python opt-in 28/28. Test explicit disable/re-enable and fresh-session persistence against original install snapshot; require exact enabled config hash restoration and owned npx candidate cleanup. Preserve original rollback checkpoint and no installed runtime changes.
