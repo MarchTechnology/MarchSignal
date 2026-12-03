@@ -7,5 +7,6 @@
   "ShowGitQuestion": false,
   "ReadHostEnabled": true,
   "InteractionEnabled": true,
-  "NpxLookupEnabled": false
+  "NpxLookupEnabled": false,
+  "PythonIntegrationEnabled": false
 }
