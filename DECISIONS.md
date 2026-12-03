@@ -105,3 +105,5 @@
 - D055: accept R08 with 22/22 verified files and exact profile/config restoration. Confirm missing InteractionEnabled is a valid default-true config omission, not an installer defect. Restart and run R09-R11 before closing rollback acceptance; retain backups and checkpoint.
 
 - D056: accept rc.3 rollback round trip 15/15 and close persistent npx scoped acceptance; retain opted-in rc.3 and both snapshots, no stable promotion. M4-C1 starts with read-only pnpm/pnpx inventory (666dad2), no package execution or automatic integration until actual runtime and prompt boundary verified. Shared CORE_WINDOW and controlled startup benchmark remain open.
+
+- D057: accept M4-C1 read-only inventory; primary pnpm/pnpx shims are Corepack 0.36.0, standalone secondary. Audit cache and project selection candidates separately before prompt instrumentation. No pnpm execution or persistent integration yet.
