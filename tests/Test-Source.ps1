@@ -251,3 +251,38 @@ try {
 } finally {
     Remove-Variable MarchSignalScopedMonitorActive -Scope Global -ErrorAction Ignore
 }
+
+
+# Config migration/default-off contract, isolated from the installed configuration.
+$fixture = Join-Path ([IO.Path]::GetTempPath()) ('MarchSignal-config-' + [guid]::NewGuid().ToString('N'))
+$null = [IO.Directory]::CreateDirectory($fixture)
+try {
+    Copy-Item -LiteralPath (Join-Path $root 'Interaction.ps1') -Destination $fixture
+    & {
+        . (Join-Path $fixture 'Interaction.ps1')
+        $configFile = Join-Path $fixture 'config.json'
+        $missing = Get-MarchSignalConfig
+        if ($missing.PythonIntegrationEnabled -isnot [bool] -or $missing.PythonIntegrationEnabled) { throw 'Python default-off mismatch.' }
+        foreach ($case in @(
+            @{Json='{"NpxLookupEnabled":true}'; Expected=$false},
+            @{Json='{"NpxLookupEnabled":true,"PythonIntegrationEnabled":false}'; Expected=$false},
+            @{Json='{"NpxLookupEnabled":true,"PythonIntegrationEnabled":true}'; Expected=$true}
+        )) {
+            [IO.File]::WriteAllText($configFile,$case.Json)
+            $effective = Get-MarchSignalConfig
+            if ($effective.PythonIntegrationEnabled -isnot [bool] -or
+                $effective.PythonIntegrationEnabled -ne $case.Expected -or
+                -not $effective.NpxLookupEnabled) { throw 'Python opt-in migration mismatch.' }
+        }
+        foreach ($json in @('{"PythonIntegrationEnabled":"true"}','{"PythonIntegrationEnabled":1}','{"PythonIntegrationEnabled":null}')) {
+            [IO.File]::WriteAllText($configFile,$json)
+            $rejected = $false
+            try { $null = Get-MarchSignalConfig } catch {
+                if ($_.Exception.Message -ne 'Invalid boolean config: PythonIntegrationEnabled') { throw }
+                $rejected = $true
+            }
+            if (-not $rejected) { throw 'Invalid Python opt-in accepted.' }
+        }
+    }
+} finally { Remove-Item -LiteralPath $fixture -Recurse -Force }
+Write-Host 'PASS: Python opt-in default-off migration and strict Boolean config (7 cases).'
