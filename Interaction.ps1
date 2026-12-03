@@ -1,10 +1,10 @@
 # Shared config and toast renderer. Import BurntToast only when needed.
 function Get-MarchSignalConfig {
-    $c = [ordered]@{ Enabled = $true; MinimumSeconds = 5; GitEnabled = $true; ReadHostEnabled = $true; InteractionEnabled = $true; NpxLookupEnabled = $false; ReminderSeconds = 60; ShowCommandLine = $false; ShowGitQuestion = $false }
+    $c = [ordered]@{ Enabled = $true; MinimumSeconds = 5; GitEnabled = $true; ReadHostEnabled = $true; InteractionEnabled = $true; NpxLookupEnabled = $false; PythonIntegrationEnabled = $false; ReminderSeconds = 60; ShowCommandLine = $false; ShowGitQuestion = $false }
     $path = Join-Path $PSScriptRoot 'config.json'
     if (Test-Path -LiteralPath $path) {
         $j = Get-Content -LiteralPath $path -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable -ErrorAction Stop
-        foreach ($k in @('Enabled','GitEnabled','ReadHostEnabled','InteractionEnabled','NpxLookupEnabled','ShowCommandLine','ShowGitQuestion')) {
+        foreach ($k in @('Enabled','GitEnabled','ReadHostEnabled','InteractionEnabled','NpxLookupEnabled','PythonIntegrationEnabled','ShowCommandLine','ShowGitQuestion')) {
             if ($j.Contains($k)) {
                 if ($j[$k] -isnot [bool]) { throw "Invalid boolean config: $k" }
                 $c[$k] = $j[$k]
