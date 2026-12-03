@@ -4,7 +4,7 @@ Product: MarchSignal (formerly MarchNotify). Repository: MarchTechnology/MarchSi
 
 Original evidence: stable installer smoke tests 3/3, all foreground activations verified, 17–31 ms; rc.2 direct .NET callback 5/5, including a Git retry while all sessions were blocked. rc.1 cold start 5/5. Prior URI handlers failed foreground activation; they are retired. PowerShell scriptblock event callbacks could be delayed while native commands blocked the runspace.
 
-Current phase: local acceptance complete for rc.4; v1.1.0 promotion prepared with version-label-only source change. Hosted Actions run #17 did not start due to the billing lock shown by the operator. Per operator preference, local source/interactive validation is the required gate and hosted CI is manual-only and optional. Final installed version check and tag remain pending. Keep unrelated profile customizations (MarchJson, FNM, Oh My Posh) intact. See MILESTONES.md for evidence. Do not publish local profile contents, credentials or user logs.
+Current phase: v1.1.0 final local acceptance complete on main (tested commit 81ed3f6). M2 complete; release tag publication pending. M3 will evaluate confirmation and mandatory-parameter detection separately, without modifying the stable runtime until feasibility is proven. Hosted Actions remains optional and manual-only; earlier billing restriction is not a source test result. Preserve unrelated profile customizations. Do not publish local profile contents, credentials or user logs.
 
 On feat/read-host: candidate 1.1.0-rc.1 adds the native Read-Host proxy and isolated lifetime monitor. No Windows runtime result for this candidate yet.
 
@@ -27,3 +27,5 @@ Latest M2: rc.4 final regression operator checklist 22/22 PASS, R10 supported by
 Latest M2: rollback acceptance 16/16 PASS, reinstall SHA256 15/15, post-reinstall smoke 3/3 first-attempt verified. Local acceptance complete on unchanged rc.4 runtime. CI run 47038008197 failed without accessible steps/logs; cause unknown. Next inspect Actions UI, not speculative runtime changes.
 
 Current release policy supersedes earlier historical CI gates: do not add automatic hosted CI without a concrete project need. Keep local tests and record evidence. No account billing or organization settings were modified. The accepted runtime is unchanged except the displayed v1.1.0 version. Final verification and tag pending.
+
+Latest release evidence: final v1.1.0 smoke 2/2 PASS, 24/20 ms, both first-attempt verified. All local gates closed; documentation-only finalization. Exact shell hook blob passed independent POSIX syntax validation. Tag publication pending. No new hosted CI execution requested.

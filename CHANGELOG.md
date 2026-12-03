@@ -5,7 +5,7 @@
 - Add native Read-Host, SecureString and MaskInput interaction notifications, reminders, focus suppression and cancellation cleanup.
 - Use a dedicated process-lifetime MTA registrar and native toast transport with bounded caller waits, cancellation, exact removal and late cleanup.
 - Preserve completion/Git notifications, multi-session routing and foreground safeguards.
-- Local acceptance and controlled rollback/reinstall passed on the tested Windows configuration. Runtime logic unchanged from accepted rc.4; final label/installation check and tag pending.
+- Local acceptance and controlled rollback/reinstall passed on the tested Windows configuration. Runtime logic unchanged from accepted rc.4; final v1.1.0 installation and smoke tests passed.
 - Adopt local-first validation; GitHub Actions is optional manual dispatch only (hosted job was blocked by account billing before execution).
 
 ## 1.1.0-rc.4 (experimental)

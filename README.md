@@ -4,7 +4,7 @@ Windows PowerShell command completion and interaction notifications by MarchTech
 
 ## Status
 
-Version 1.1.0 contains the locally accepted rc.4 runtime, including Read-Host monitoring and dedicated MTA activation/transport. Final version installation verification and release tag are pending. Windows can still restrict foreground activation, and other hosts/configurations are not guaranteed.
+Version 1.1.0 contains the locally accepted rc.4 runtime, including Read-Host monitoring and dedicated MTA activation/transport. Final version installation and local smoke tests passed. Windows can still restrict foreground activation, and other hosts/configurations are not guaranteed.
 
 ## Requirements
 

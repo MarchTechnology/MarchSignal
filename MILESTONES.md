@@ -4,7 +4,7 @@
 |---|---|---|
 | M0 | MarchNotify 1.0.2 completion, Git interaction, direct callback, multi-window routing, failover, cleanup | Runtime PASS on original name |
 | M1 | MarchSignal repository bootstrap, namespace migration, Git updater, installer and rollback | Nine primary acceptance checks and shared installer rollback PASS |
-| M2 | Read-Host ordinary, secure and masked input, reminders, cancellation and regression | Local acceptance PASS; v1.1.0 promotion prepared, final installation check/tag pending |
+| M2 | Read-Host ordinary, secure and masked input, reminders, cancellation and regression | Complete: v1.1.0 local acceptance PASS; tag publication pending |
 | M3 | PowerShell confirmation and mandatory parameters | Planned; host-specific feasibility required |
 | M4 | npm/pnpm, SSH, Python and other CLI interaction | Planned; per-application detection, not universal |
 
@@ -67,3 +67,7 @@ On Windows PowerShell 7.6.10, checkout 3fb2a6f with rc.4 runtime 84a6b26: contro
 ### v1.1.0 promotion and local-first validation policy
 
 The operator provided the hosted workflow #17 annotation: the job did not start because the account is locked due to a billing issue. This establishes a pre-execution billing restriction, not a source-test failure; hosted CI has not passed. The operator requested minimizing unnecessary GitHub Actions use. For this local Windows utility, source validation and interactive Windows acceptance are the required release evidence; hosted Actions is optional, manual dispatch only, and not a release prerequisite. Historical CI failures remain recorded. All planned local gates passed (M1 9/9, rc.3 STA gate 11/11, rc.4 transport 15/15, final regression operator checklist 22/22, rollback 16/16). Some repeated runtime cases are operator-reported rather than separately log-verified. The v1.1.0 promotion changes only two version labels in MarchSignal.ps1, documentation and the optional workflow; tested runtime logic is unchanged from 84a6b26. Prepare main fast-forward, verify final version installation locally, then tag v1.1.0. No published release/tag is asserted by this commit.
+
+### v1.1.0 final acceptance — 2026-12-03
+
+Tested main commit 81ed3f67c8037a726fc30ffff950b9214e2832dd. Git diff validation, all five source/contract test groups, installation and reopened version 1.1.0 status PASS on PowerShell 7.6.10 STA. The exact Git blob of git-ask-yesno.sh (327ec4e995dfd6e05b183f93029608069f027062) was independently checked with POSIX sh -n in a Linux environment; Windows Git interaction already passed on unchanged runtime. Final smoke 2/2: READHOST 24 ms, COMPLETION 20 ms, both VERIFIED=True, ATTEMPTS=1, FOCUSED; native input correct, registrar MTA, no remaining monitor runspaces. All planned local acceptance gates closed; M2 complete. This documentation-only commit records evidence; runtime source is identical to tested main. Ready for annotated v1.1.0 tag. Tag/release publication not yet performed; hosted CI optional and not represented as PASS. Next M3 is a separate feasibility phase, not a claim of generic host-prompt detection.

@@ -52,3 +52,7 @@ Rollback/reinstall operator and hash evidence accepted: 16/16 checklist, 15/15 r
 ### Current validation policy (supersedes historical hosted CI gates)
 
 Local source/contract tests and interactive Windows acceptance are the release gates. Hosted Actions is optional and manual-dispatch only, not a prerequisite. Workflow #17 was blocked before job execution by an account billing restriction, confirmed by the operator's annotation. Do not label hosted CI PASS. After version-label-only promotion, run the local source tests and Git hook syntax check, install, restart and verify v1.1.0 status and brief smoke. Do not repeat the full accepted runtime suite unless functional source changes. Tag the verified final commit; keep historical results intact.
+
+### Final v1.1.0 result
+
+All local release gates passed. Commit 81ed3f6: five source test groups, installer, reopened version and S01/S02 smoke PASS; activation durations 24 and 20 ms, verified first attempt. Exact shell hook blob passed POSIX syntax check on Linux. Documentation-only follow-up does not require reinstall or a new runtime test. Publish the annotated tag on the final documentation commit after verifying that runtime source remains identical to the tested commit. Hosted CI remains optional, not executed successfully.
