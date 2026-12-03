@@ -1,6 +1,6 @@
 # M4-D2-C1: reuse installed trace consumer for fixed synthetic Python fixture.
 [CmdletBinding()]
-param([Parameter(Mandatory)][ValidateSet('Control','Input','Getpass','Eof','Terminate')][string]$Case)
+param([Parameter(Mandatory)][ValidateSet('Control','Input','Getpass','Eof','Terminate','Interrupt','InterruptAudit')][string]$Case)
 $ErrorActionPreference = 'Stop'
 $oldExit = $global:LASTEXITCODE
 $bridge = $null
@@ -9,6 +9,33 @@ $started = $false
 $directory = $null
 try {
     $status = MarchSignal status
+    if ($Case -eq 'InterruptAudit') {
+        $checkpoint = $global:MarchSignalPythonInterruptCheckpoint
+        if ($null -eq $checkpoint -or $checkpoint.ParentPid -ne $PID) { throw 'No interrupt checkpoint in this disposable session.' }
+        $monitorLog = Join-Path $env:LOCALAPPDATA 'MarchSignal\readhost-monitor.log'
+        $lines = @(if ([IO.File]::Exists($monitorLog)) {
+            Get-Content -LiteralPath $monitorLog | Where-Object { $_ -cnotin $checkpoint.MonitorLines -and $_ -match (" PID=" + $PID + " MONITOR=mi-[0-9a-f]{13} EVENT=") }
+        })
+        $remaining = @(Get-Runspace | Where-Object { $_.Name -like 'MarchSignal.ReadHost.*' -or $_.Name -like 'MarchSignal.Npm.*' -or $_.Name -like 'MarchSignal.PythonTest.*' }).Count
+        [pscustomobject]@{
+            Case='InterruptAudit'; ParentPid=$PID
+            ChildPid=$checkpoint.ChildPid; ChildExited=$checkpoint.ChildExited
+            CapturedTrace=$checkpoint.Trace; CapturedBridgeResult=$checkpoint.BridgeResult
+            MonitorRecords=$lines
+            HandlerUnchanged=[object]::ReferenceEquals($checkpoint.Registration,$global:MarchSignalNpxRegistration)
+            CandidateUnchanged=($checkpoint.Candidate -ceq $global:MarchSignalNpxCandidatePath -and [IO.File]::Exists($checkpoint.Candidate))
+            CountersUnchanged=($checkpoint.Status.NpxLookup.Redirects -eq $status.NpxLookup.Redirects -and $checkpoint.Status.NpxLookup.RuntimeIdentityRejections -eq $status.NpxLookup.RuntimeIdentityRejections -and $checkpoint.Status.NpxLookup.ChangedFileRejections -eq $status.NpxLookup.ChangedFileRejections)
+            Active=$status.NpxLookup.Active
+            PathUnchanged=($checkpoint.Path -ceq $env:PATH)
+            ConfigUnchanged=($checkpoint.ConfigHash -ceq (Get-FileHash -LiteralPath $status.ConfigPath).Hash)
+            ProfileUnchanged=($checkpoint.ProfileHash -ceq (Get-FileHash -LiteralPath $PROFILE.CurrentUserCurrentHost).Hash)
+            NodeOptionsAbsent=(-not (Test-Path Env:NODE_OPTIONS))
+            TemporaryDirectoryRemoved=(-not (Test-Path -LiteralPath $checkpoint.Directory))
+            RemainingMonitorRunspaces=$remaining
+            Note='Recovery evidence only; not automatic acceptance of KeyboardInterrupt or callback.'
+        } | ConvertTo-Json -Depth 10
+        return
+    }
     if (-not $IsWindows -or $Host.Name -ne 'ConsoleHost' -or
         [Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or [Console]::IsErrorRedirected -or
         $status.Version -ne '1.3.0-rc.3' -or -not $status.NpxLookup.Active -or
@@ -32,7 +59,7 @@ try {
         throw 'Audited Python resolution changed.'
     }
     # Direct base interpreter for termination: the traced process must be the owned Process object.
-    if ($Case -eq 'Terminate') {
+    if ($Case -in @('Terminate','Interrupt')) {
         $python = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'
         $pythonHash = 'CA60CF785B2314A6D6599ECED15BDF094E6DB171BEC996B97A70B995942C3C37'
         $item = Get-Item -LiteralPath $python -Force
@@ -84,10 +111,18 @@ try {
     foreach ($arg in @('-I','-S','-B',$probe,$trace,$Case)) { $psi.ArgumentList.Add($arg) }
     $monitorLog = Join-Path $env:LOCALAPPDATA 'MarchSignal\readhost-monitor.log'
     $beforeMonitorLines = @(if ([IO.File]::Exists($monitorLog)) { Get-Content -LiteralPath $monitorLog })
+    if ($Case -eq 'Interrupt') {
+        $global:MarchSignalPythonInterruptCheckpoint = @{
+            ParentPid=$PID; Directory=$directory; Registration=$registration; Candidate=$candidate
+            Status=$status; Path=$beforePath; ConfigHash=$configHash; ProfileHash=$profileHash
+            MonitorLines=$beforeMonitorLines; ChildPid=$null; ChildExited=$null; Trace=@(); BridgeResult=$null
+        }
+    }
     $process = [Diagnostics.Process]::new()
     $process.StartInfo = $psi
     $started = $process.Start()
     if (-not $started) { throw 'Python fixture failed to start.' }
+    if ($Case -eq 'Interrupt') { $global:MarchSignalPythonInterruptCheckpoint.ChildPid = $process.Id }
     $terminationRequested = $false
     $triggerMonitorId = $null
     $timedOut = $false
@@ -132,6 +167,11 @@ try {
     })
     Stop-MarchSignalNpmBridge -Bridge $bridge
     $result = if (@($bridge.Result).Count -eq 1) { $bridge.Result[0] } else { $null }
+    if ($Case -eq 'Interrupt') {
+        $global:MarchSignalPythonInterruptCheckpoint.ChildExited = $process.HasExited
+        $global:MarchSignalPythonInterruptCheckpoint.Trace = @($traceRecords)
+        $global:MarchSignalPythonInterruptCheckpoint.BridgeResult = $result
+    }
     $bridge = $null
     $expected = if ($Case -eq 'Control') { 0 } else { 1 }
     $callbackRecords = @()
@@ -195,7 +235,7 @@ try {
         Integrity=$integrity; RemainingMonitorRunspaces=$remaining; Pass=$pass
     } | ConvertTo-Json -Depth 10
     if (-not $pass) { throw 'Python notification fixture contract not accepted.' }
-    Write-Host "PASS: Python notification fixture $Case; operator verifies visibility and hidden input."
+    Write-Host "PASS: Python notification fixture $Case; operator verifies applicable manual observations."
 } finally {
     try {
         if ($started -and $null -ne $process -and -not $process.HasExited) {
@@ -203,8 +243,23 @@ try {
             $process.WaitForExit()
         }
     } finally {
+        if ($Case -eq 'Interrupt' -and $null -ne $global:MarchSignalPythonInterruptCheckpoint) {
+            try {
+                if ($started -and $null -ne $process) {
+                    $global:MarchSignalPythonInterruptCheckpoint.ChildExited = $process.HasExited
+                }
+                if ($trace -and [IO.File]::Exists($trace)) {
+                    $global:MarchSignalPythonInterruptCheckpoint.Trace = @([IO.File]::ReadAllLines($trace))
+                }
+            } catch {}
+        }
         if ($null -ne $process) { $process.Dispose() }
-        if ($null -ne $bridge) { Stop-MarchSignalNpmBridge -Bridge $bridge }
+        if ($null -ne $bridge) {
+            Stop-MarchSignalNpmBridge -Bridge $bridge
+            if ($Case -eq 'Interrupt' -and $null -ne $global:MarchSignalPythonInterruptCheckpoint) {
+                $global:MarchSignalPythonInterruptCheckpoint.BridgeResult = @($bridge.Result)
+            }
+        }
         if ($directory -and [IO.Directory]::Exists($directory)) {
             Remove-Item -LiteralPath $directory -Recurse -Force
         }
