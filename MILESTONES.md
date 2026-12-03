@@ -6,7 +6,7 @@
 | M1 | MarchSignal repository bootstrap, namespace migration, Git updater, installer and rollback | Nine primary acceptance checks and shared installer rollback PASS |
 | M2 | Read-Host ordinary, secure and masked input, reminders, cancellation and regression | Complete: v1.1.0 local acceptance PASS and annotated tag published |
 | M3 | PowerShell confirmation and mandatory parameters | Complete for explicit scopes: v1.2.0 local acceptance PASS and tag published; generic detection deferred |
-| M4 | npm/pnpm, SSH, Python and other CLI interaction | Planned; per-application detection, not universal |
+| M4 | npm/pnpm, SSH, Python and other CLI interaction | M4-A local inventory prepared; per-application detection, not universal |
 | M5 | Update availability notification | Requested; implement after planned interaction features are stable |
 
 M1 acceptance: F11 cold start 5/5, F13 receiver failover, F14 completion, F15 single-session action, F16 all sessions blocked, plus migration and rollback. Old-name evidence does not prove the renamed package.
@@ -108,3 +108,7 @@ After planned interaction work is stable, add a non-installing update check and 
 ### v1.2.0 tag publication — 2026-12-03
 
 Operator Git output confirms creation and successful push of annotated v1.2.0 tag on db15c67195bf49445043d593f01357a3fca5d1fd. M3 explicit scopes closed; generic automatic host detection deferred. No separate GitHub Release object asserted. Stable runtime unchanged. M4 begins on feat/cli-interaction; M5 update notices remain planned after interaction work stabilizes.
+
+### M4-A — CLI inventory gate
+
+Inventory the actual Node/npm/npx/pnpm installation and inspect bounded source markers before selecting an application-specific interaction mechanism. No runtime changes or new installer. See docs/CLI_INTERACTION_FEASIBILITY.md. M5 remains planned after interaction stabilization.
