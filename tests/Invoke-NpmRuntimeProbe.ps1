@@ -3,9 +3,11 @@
 param(
     [Parameter(Mandatory)][ValidateSet('npm','npx')][string]$Launcher,
     [Parameter(Mandatory)][ValidateSet('Decline','Accept','No','Yes','Passthrough')][string]$Case,
-    [switch]$Cooperative
+    [switch]$Cooperative,
+    [switch]$ActualNpm
 )
 $ErrorActionPreference = 'Stop'
+if ($ActualNpm -and ($Cooperative -or $Launcher -ne 'npm')) { throw 'ActualNpm requires npm and cannot be combined with Cooperative.' }
 $PSNativeCommandUseErrorActionPreference = $false
 if ((MarchSignal status).Version -ne '1.3.0-rc.1') { throw 'Expected installed 1.3.0-rc.1.' }
 if (-not $IsWindows -or $Host.Name -ne 'ConsoleHost' -or [Console]::IsInputRedirected -or [Console]::IsOutputRedirected) { throw 'Interactive Windows ConsoleHost required.' }
@@ -19,13 +21,14 @@ $nodeExe = Join-Path $nodeDir 'node.exe'
 $root = Join-Path $nodeDir 'node_modules\npm'
 $npmCli = Join-Path $root 'bin\npm-cli.js'
 $entry = if ($Launcher -eq 'npm') { $npmCli } else { Join-Path $root 'bin\npx-cli.js' }
-if ($Cooperative) {
-    if ($Case -eq 'Passthrough') { throw 'Use the original runtime probe for Passthrough; cooperative probe requires a supported fixture.' }
+if ($Cooperative -or $ActualNpm) {
+    if ($Cooperative -and $Case -eq 'Passthrough') { throw 'Use the original runtime probe for Passthrough; cooperative probe requires a supported fixture.' }
     . (Join-Path (Split-Path -Parent $PSScriptRoot) 'NpmLauncher.ps1')
     $activeNpm = Get-Command npm -CommandType Function -ErrorAction Stop
     $body = $activeNpm.ScriptBlock.ToString().Replace([string][char]13+[char]10,[string][char]10).Trim()
     $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($body)))
     if ($hash -cne 'DB198D0265BE240FE38923817FBEA660583DDD821668A81DC45B4EF86009E6FD') { throw 'Active npm function changed since audit.' }
+    if ($ActualNpm) { . (Join-Path $PSScriptRoot 'NpmProfileCandidate.ps1') }
     if ($Launcher -eq 'npm') {
         $shimPath = Resolve-MarchNativeCommand 'npm.cmd'
     } else {
@@ -80,7 +83,26 @@ console.log('PASS: Package child has no diagnostic context.');
     }
     $start = [DateTimeOffset]::UtcNow
     $global:LASTEXITCODE = -9999
-    if ($Cooperative) {
+    if ($ActualNpm) {
+        $original = (Get-Command npm -CommandType Function -ErrorAction Stop).ScriptBlock
+        $candidate = New-MarchSignalNpmProfileCandidate -Original $original
+        $originalHash = Get-NpmProfileBodyHash -Body $original
+        if ($originalHash -cne 'DB198D0265BE240FE38923817FBEA660583DDD821668A81DC45B4EF86009E6FD') { throw 'Unexpected original npm function.' }
+        try {
+            # Temporary local function shadows the global only in this test
+            # script. No persistent or global function writes.
+            Set-Item -LiteralPath Function:local:npm -Value $candidate -ErrorAction Stop
+            npm @nativeArgs
+            $actualExit = $global:LASTEXITCODE
+        } finally {
+            Remove-Item -LiteralPath Function:local:npm -ErrorAction Stop
+            if ((Get-NpmProfileBodyHash -Body (Get-Command npm -CommandType Function -ErrorAction Stop).ScriptBlock) -cne $originalHash) {
+                throw 'Original npm function verification failed.'
+            }
+            if (Test-Path Variable:actualExit) { $global:LASTEXITCODE = $actualExit }
+        }
+        Write-Host 'PASS: Original npm function unchanged after temporary candidate invocation.'
+    } elseif ($Cooperative) {
         # Candidate launch boundary only, no replacement of live functions.
         $plan = Resolve-MarchSignalCooperativeLaunch -Launcher $Launcher -ShimPath $shimPath -ArgumentList $nativeArgs
         if ($null -eq $plan) { throw 'Cooperative launch plan declined; no fixture command executed.' }
@@ -94,14 +116,19 @@ console.log('PASS: Package child has no diagnostic context.');
     $records = @(Get-Content -LiteralPath $log -Tail 100 -ErrorAction Stop | ForEach-Object {
         try { ConvertFrom-Json -InputObject $_ -DateKind String } catch {}
     } | Where-Object { $_.Pid -eq $PID -and [DateTimeOffset]::Parse($_.Utc) -ge $start })
-    if ($records.Count -ne 1) { throw "Expected one new bridge lifecycle record; found $($records.Count)." }
-    $record = $records[0]
+    if ($ActualNpm -and $Case -eq 'Passthrough') {
+        if ($records.Count -ne 0) { throw 'Original native passthrough unexpectedly invoked adapter.' }
+        $record = [pscustomobject]@{Mode='OriginalNative';Ready=$false;BeginCount=0;EndCount=0;ActiveAtExit=0;MonitorStarts=0;MonitorStops=0;MonitorIds=@();StopReason='NotStarted';ErrorType=$null}
+    } else {
+        if ($records.Count -ne 1) { throw "Expected one new bridge lifecycle record; found $($records.Count)." }
+        $record = $records[0]
+    }
     $expected = if ($Case -in 'Decline','Accept') { 1 } else { 0 }
     $expectedExit = if ($Case -in 'Decline','No') { 1 } else { 0 }
     $childOK = if ($Case -in 'Accept','Yes') { [IO.File]::Exists((Join-Path $project 'child-check.ok')) } else { $null }
     $envOK = Test-ProbeEnvironmentSnapshot -Snapshot $before
     $remaining = @(Get-Runspace | Where-Object { $_.Name -like 'MarchSignal.Npm.*' -or $_.Name -like 'MarchSignal.ReadHost.*' }).Count
-    $modeOK = if ($Case -eq 'Passthrough') { $record.Mode -eq 'Passthrough' -and -not $record.Ready -and $record.StopReason -eq 'NotStarted' } else { $record.Mode -eq 'Bridge' -and $record.Ready -and $record.StopReason -eq 'ParentFinished' }
+    $modeOK = if ($Case -eq 'Passthrough') { $record.Mode -eq $(if ($ActualNpm) { 'OriginalNative' } else { 'Passthrough' }) -and -not $record.Ready -and $record.StopReason -eq 'NotStarted' } else { $record.Mode -eq 'Bridge' -and $record.Ready -and $record.StopReason -eq 'ParentFinished' }
     $pass = $modeOK -and -not $record.ErrorType -and $exitCode -eq $expectedExit -and $record.BeginCount -eq $expected -and
         $record.EndCount -eq $expected -and $record.ActiveAtExit -eq 0 -and $record.MonitorStarts -eq $expected -and
         $record.MonitorStops -eq $expected -and $childOK -ne $false -and $envOK -and $remaining -eq 0
