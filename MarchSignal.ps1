@@ -14,6 +14,9 @@ try {
     }
     $global:MarchSignalRoot = $PSScriptRoot
     $global:MarchSignalConfig = Get-MarchSignalConfig
+    if (-not (Get-Command Invoke-MarchSignalPython -ErrorAction Ignore)) {
+        . (Join-Path $PSScriptRoot 'PythonIntegration.ps1')
+    }
     $global:MarchSignalLastHistoryId = (Get-History -Count 1 -ErrorAction Ignore).Id
     if (-not $global:MarchSignalSessionToken -or $null -eq (Get-MarchSignalTarget -Token $global:MarchSignalSessionToken)) {
         $global:MarchSignalSessionToken = [guid]::NewGuid().ToString('N')
@@ -94,13 +97,14 @@ function global:MarchSignal {
     switch ($Command.ToLowerInvariant()) {
         'help' {
             @'
-MarchSignal 1.3.0-rc.3 - PowerShell notifications
+MarchSignal 1.3.0-rc.4 - PowerShell notifications
   MarchSignal status
   MarchSignal enable | disable
   MarchSignal edit | reload
   MarchSignal update
   MarchSignal test success | failed | action | focus
   Invoke-MarchSignalInteraction { <operation> }
+  Invoke-MarchSignalPython -PythonExe <path> -ScriptPath <path> -ArgumentList <array>
   Invoke-MarchSignalNpm -NodeExe <path> -CliPath <path> -ArgumentList <array>
   MarchSignal -h
 Use test action to simulate the Git retry hook without deleting anything.
@@ -109,7 +113,7 @@ Use test focus to send a clickable notification after 5 seconds.
         }
         'status' {
             [pscustomobject]@{
-                Version = '1.3.0-rc.3'
+                Version = '1.3.0-rc.4'
                 ConfigPath = $path
                 Enabled = $global:MarchSignalConfig.Enabled
                 MinimumSeconds = $global:MarchSignalConfig.MinimumSeconds
@@ -122,6 +126,8 @@ Use test focus to send a clickable notification after 5 seconds.
                 NpmAdapterAvailable = [bool](Get-Command Invoke-MarchSignalNpm -CommandType Function -ErrorAction Ignore)
                 NpmLauncherResolverAvailable = [bool](Get-Command Resolve-MarchSignalCooperativeLaunch -CommandType Function -ErrorAction Ignore)
                 NpmProfileCooperative = [bool]((Get-Command npm -CommandType Function -ErrorAction Ignore).Definition -like '*# >>> MarchSignal cooperative npm >>>*')
+                PythonIntegrationEnabled = $global:MarchSignalConfig.PythonIntegrationEnabled
+                PythonLauncherAvailable = [bool](Get-Command Invoke-MarchSignalPython -CommandType Function -ErrorAction Ignore)
                 NpxLookupEnabled = $global:MarchSignalConfig.NpxLookupEnabled
                 NpxLookup = Get-MarchSignalNpxHookStatus
                 ReminderSeconds = $global:MarchSignalConfig.ReminderSeconds
