@@ -51,7 +51,7 @@ try {
             $stage = 'SEND'
             $sequence++
             Write-Trace 'SEND_REQUEST' "SEQ=$sequence"
-            Show-MarchSignalToast -Token $Token -Title 'ACTION REQUIRED - PowerShell' -Message 'Read-Host is waiting for your input.' -Detail 'Click to return to PowerShell' -Id $Id -Action -ReadHost
+            Show-MarchSignalToast -Token $Token -Title 'ACTION REQUIRED - PowerShell' -Message 'Read-Host is waiting for your input.' -Detail 'Click to return to PowerShell' -Id $Id -Action -ReadHost -StopSignal $StopSignal
             $sent = $true
             Write-Trace 'SENT' "SEQ=$sequence"
             $next = if ($c.ReminderSeconds -gt 0) { [datetime]::UtcNow.AddSeconds($c.ReminderSeconds) } else { [datetime]::MaxValue }
@@ -60,11 +60,12 @@ try {
         $null = $StopSignal.Wait(250)
     }
 } catch {
-    Write-Trace 'ERROR' ('STAGE=' + $stage + ' TYPE=' + $_.Exception.GetType().Name)
+    if ($StopSignal.IsSet) { Write-Trace 'SEND_CANCELLED' ('STAGE=' + $stage) }
+    else { Write-Trace 'ERROR' ('STAGE=' + $stage + ' TYPE=' + $_.Exception.GetBaseException().GetType().Name) }
 } finally {
     if ($sent) {
         try {
-            Remove-BTNotification -UniqueIdentifier $Id -ErrorAction Stop
+            Remove-MarchSignalTransport -Id $Id
             Write-Trace 'REMOVED'
         } catch { Write-Trace 'REMOVE_ERROR' ('TYPE=' + $_.Exception.GetType().Name) }
     }

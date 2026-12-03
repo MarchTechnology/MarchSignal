@@ -83,6 +83,19 @@ namespace MarchSignal {
         static string directory;
         static string registrationApartment = "Not initialized";
         static int registrationThreadId;
+        static Type transportManager;
+        static readonly System.Collections.Concurrent.BlockingCollection<TransportRequest> TransportQueue =
+            new System.Collections.Concurrent.BlockingCollection<TransportRequest>(32);
+
+        sealed class TransportRequest {
+            public string Id, Operation;
+            public Action Work, LateCleanup;
+            // 0 pending, 1 caller cancelled/timed out, 2 work committed.
+            public int State;
+            public readonly System.Threading.Tasks.TaskCompletionSource<bool> Completion =
+                new System.Threading.Tasks.TaskCompletionSource<bool>(
+                    System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
+        }
         [DllImport("ole32.dll")] static extern int CoInitializeEx(IntPtr reserved, uint coInit);
         [DllImport("ole32.dll")] static extern void CoUninitialize();
         [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
@@ -142,9 +155,12 @@ namespace MarchSignal {
                 registrationApartment = Thread.CurrentThread.GetApartmentState().ToString();
                 registrationThreadId = Environment.CurrentManagedThreadId;
                 WriteRegistrationLog("REGISTERED APARTMENT=" + registrationApartment + " THREAD=" + registrationThreadId);
+                transportManager = manager;
                 ready.TrySetResult(handler);
-                // No PowerShell scriptblock or message pump is required by this MTA thread.
-                Thread.Sleep(Timeout.Infinite);
+                // Native work items only. All WinRT toast creation, submission and
+                // history removal happen on this same persistent MTA thread.
+                foreach (var request in TransportQueue.GetConsumingEnumerable())
+                    ExecuteTransport(request);
             } catch (Exception ex) {
                 WriteRegistrationLog("ERROR TYPE=" + ex.GetBaseException().GetType().Name);
                 ready.TrySetException(ex);
@@ -152,6 +168,130 @@ namespace MarchSignal {
                 if (initialized) CoUninitialize();
             }
         }
+        static void TransportLog(string id, string op, string stage) {
+            lock (LogGate) {
+                for (int i = 0; i < 3; i++) {
+                    try {
+                        File.AppendAllText(Path.Combine(directory, "toast-transport.log"),
+                            Time(DateTime.Now) + " PID=" + Environment.ProcessId + " ID=" + id +
+                            " OP=" + op + " THREAD=" + Environment.CurrentManagedThreadId +
+                            " APARTMENT=" + Thread.CurrentThread.GetApartmentState() +
+                            " STAGE=" + stage + Environment.NewLine);
+                        return;
+                    } catch (IOException) { if (i < 2) Thread.Sleep(20); }
+                    catch { return; }
+                }
+            }
+        }
+
+        static void ValidateToastId(string id) {
+            if (String.IsNullOrEmpty(id) || !Regex.IsMatch(id, @"\Am[acfrt]-[0-9a-f]{13}\z"))
+                throw new ArgumentException("Invalid MarchSignal toast ID.");
+        }
+
+        static void ExecuteTransport(TransportRequest request) {
+            Exception failure = null;
+            try {
+                if (Volatile.Read(ref request.State) != 1) {
+                    TransportLog(request.Id, request.Operation, "BEGIN");
+                    request.Work();
+                } else TransportLog(request.Id, request.Operation, "SKIPPED_CANCELLED");
+            } catch (Exception ex) {
+                failure = ex.GetBaseException();
+                TransportLog(request.Id, request.Operation, "ERROR_TYPE=" + failure.GetType().Name);
+            } finally {
+                int prior = Interlocked.CompareExchange(ref request.State, 2, 0);
+                if (request.LateCleanup != null && (prior == 1 || failure != null)) {
+                    try {
+                        request.LateCleanup();
+                        TransportLog(request.Id, request.Operation, "LATE_CLEANUP_DONE");
+                    } catch (Exception ex) {
+                        TransportLog(request.Id, request.Operation, "LATE_CLEANUP_ERROR_TYPE=" + ex.GetBaseException().GetType().Name);
+                    }
+                }
+                if (prior == 1) request.Completion.TrySetCanceled();
+                else if (failure != null) request.Completion.TrySetException(failure);
+                else request.Completion.TrySetResult(true);
+            }
+        }
+
+        static void WaitTransport(TransportRequest request, int timeoutMs, ManualResetEventSlim stop, bool cancelOnTimeout) {
+            if (!Registered) throw new InvalidOperationException("MTA toast transport not initialized.");
+            if (timeoutMs < 1 || timeoutMs > 30000) throw new ArgumentOutOfRangeException(nameof(timeoutMs));
+            if (stop != null && stop.IsSet) throw new OperationCanceledException();
+            if (!TransportQueue.TryAdd(request)) throw new InvalidOperationException("MTA toast transport queue is full.");
+            var clock = Stopwatch.StartNew();
+            while (!request.Completion.Task.IsCompleted) {
+                bool stopped = stop != null && stop.IsSet;
+                if (stopped || clock.ElapsedMilliseconds >= timeoutMs) {
+                    if (cancelOnTimeout || stopped) {
+                        int prior = Interlocked.CompareExchange(ref request.State, 1, 0);
+                        if (prior == 2) {
+                            // Work committed before cancellation; completion is now imminent.
+                            request.Completion.Task.GetAwaiter().GetResult();
+                            return;
+                        }
+                    }
+                    TransportLog(request.Id, request.Operation, stopped ? "CALLER_CANCELLED" : "CALLER_TIMEOUT");
+                    if (stopped) throw new OperationCanceledException();
+                    throw new TimeoutException("MarchSignal toast transport did not finish within the configured deadline.");
+                }
+                if (stop == null) Thread.Sleep(25);
+                else stop.Wait(25);
+            }
+            request.Completion.Task.GetAwaiter().GetResult();
+        }
+
+        static void RemoveExact(string id) {
+            var history = transportManager.GetProperty("History", BindingFlags.Public | BindingFlags.Static).GetValue(null);
+            history.GetType().GetMethod("Remove", new Type[] { typeof(string), typeof(string) })
+                .Invoke(history, new object[] { id, id });
+        }
+
+        // Reflection keeps Add-Type independent of BurntToast's Windows SDK assemblies.
+        // Type resolution happens in PowerShell, but instances are created only in MTA.
+        public static void SubmitToast(Type xmlType, Type toastType, string xmlText, string id,
+            int timeoutMs, ManualResetEventSlim stop) {
+            ValidateToastId(id);
+            bool showEntered = false;
+            var request = new TransportRequest { Id = id, Operation = "SEND" };
+            request.Work = () => {
+                TransportLog(id, "SEND", "CREATE_XML");
+                var xml = Activator.CreateInstance(xmlType);
+                xmlType.GetMethod("LoadXml", new Type[] { typeof(string) }).Invoke(xml, new object[] { xmlText });
+                if (Volatile.Read(ref request.State) == 1) return;
+                TransportLog(id, "SEND", "CREATE_TOAST");
+                var toast = Activator.CreateInstance(toastType, new object[] { xml });
+                toastType.GetProperty("Tag").SetValue(toast, id);
+                toastType.GetProperty("Group").SetValue(toast, id);
+                toastType.GetProperty("ExpirationTime").SetValue(toast, (DateTimeOffset?)DateTimeOffset.Now.AddHours(12));
+                if (Volatile.Read(ref request.State) == 1) return;
+                TransportLog(id, "SEND", "CREATE_NOTIFIER");
+                var notifier = transportManager.GetMethod("CreateToastNotifier", Type.EmptyTypes).Invoke(null, null);
+                if (Volatile.Read(ref request.State) == 1) return;
+                TransportLog(id, "SEND", "SHOW");
+                showEntered = true;
+                notifier.GetType().GetMethod("Show", new Type[] { toastType }).Invoke(notifier, new object[] { toast });
+                TransportLog(id, "SEND", "SHOW_DONE");
+            };
+            request.LateCleanup = () => {
+                if (showEntered) RemoveExact(id);
+            };
+            WaitTransport(request, timeoutMs, stop, true);
+        }
+
+        public static void RemoveToast(string id, int timeoutMs) {
+            ValidateToastId(id);
+            var request = new TransportRequest { Id = id, Operation = "REMOVE" };
+            request.Work = () => {
+                TransportLog(id, "REMOVE", "HISTORY_REMOVE");
+                RemoveExact(id);
+                TransportLog(id, "REMOVE", "HISTORY_REMOVE_DONE");
+            };
+            // A caller timeout must not discard a queued cleanup operation.
+            WaitTransport(request, timeoutMs, null, false);
+        }
+
         static void WriteRegistrationLog(string message) {
             try {
                 File.AppendAllText(Path.Combine(directory, "callback-registration.log"),

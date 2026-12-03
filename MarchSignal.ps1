@@ -90,7 +90,7 @@ function global:MarchSignal {
     switch ($Command.ToLowerInvariant()) {
         'help' {
             @'
-MarchSignal 1.1.0-rc.3 - PowerShell notifications
+MarchSignal 1.1.0-rc.4 - PowerShell notifications
   MarchSignal status
   MarchSignal enable | disable
   MarchSignal edit | reload
@@ -103,7 +103,7 @@ Use test focus to send a clickable notification after 5 seconds.
         }
         'status' {
             [pscustomobject]@{
-                Version = '1.1.0-rc.3'
+                Version = '1.1.0-rc.4'
                 ConfigPath = $path
                 Enabled = $global:MarchSignalConfig.Enabled
                 MinimumSeconds = $global:MarchSignalConfig.MinimumSeconds
@@ -116,7 +116,7 @@ Use test focus to send a clickable notification after 5 seconds.
                 ShowCommandLine = $global:MarchSignalConfig.ShowCommandLine
                 ShowGitQuestion = $global:MarchSignalConfig.ShowGitQuestion
                 CompletionHookActive = ((Get-Alias Set-PoshContext -ErrorAction Ignore).Definition -in 'Invoke-MarchSignalCompletion','Invoke-MarchSignalPoshContext')
-                ActivationMode = 'Direct .NET foreground callback (MTA registrar)'
+                ActivationMode = 'Direct .NET foreground callback (MTA registrar + transport)'
                 DirectCallbackRegistered = ([bool](('MarchSignal.DirectToast103' -as [type]) -and [MarchSignal.DirectToast103]::Registered))
                 HostApartment = [Threading.Thread]::CurrentThread.GetApartmentState().ToString()
                 CallbackRegistrationApartment = if ('MarchSignal.DirectToast103' -as [type]) { [MarchSignal.DirectToast103]::RegistrationApartment } else { 'Not initialized' }

@@ -27,9 +27,8 @@ function New-BTContent {
     param($Visual,$ActivationType,$Launch,$Duration)
     [pscustomobject]@{ Launch=$Launch; ActivationType=$ActivationType; Duration=$Duration }
 }
-function Submit-BTNotification {
-    [CmdletBinding()]
-    param($Content,$UniqueIdentifier,$ExpirationTime)
+function Submit-MarchSignalTransport {
+    param($Content,$Id,$StopSignal)
     $script:CapturedToast = $Content
 }
 $token = '0123456789abcdef0123456789abcdef'
@@ -64,10 +63,35 @@ using System.Threading;
 namespace MarchSignalTests {
     public sealed class FakeArgs { public string Argument { get; set; } }
     public delegate void FakeActivated(FakeArgs args);
+    public sealed class FakeXml {
+        public string Value;
+        public void LoadXml(string xml) { Value = xml; }
+    }
+    public sealed class FakeToast {
+        public FakeToast(FakeXml xml) { Xml = xml; }
+        public FakeXml Xml { get; }
+        public string Tag { get; set; }
+        public string Group { get; set; }
+        public DateTimeOffset? ExpirationTime { get; set; }
+    }
+    public sealed class FakeNotifier {
+        public static FakeToast Last;
+        public static int ThreadId;
+        public void Show(FakeToast toast) { Last = toast; ThreadId = Environment.CurrentManagedThreadId; }
+    }
+    public sealed class FakeHistory {
+        public static string RemovedTag, RemovedGroup;
+        public static int ThreadId;
+        public void Remove(string tag, string group) {
+            RemovedTag = tag; RemovedGroup = group; ThreadId = Environment.CurrentManagedThreadId;
+        }
+    }
     public static class FakeManager {
         public static readonly ApartmentState InitApartment;
         public static ApartmentState SubscribeApartment;
         public static int SubscriptionCount;
+        public static FakeHistory History { get; } = new FakeHistory();
+        public static FakeNotifier CreateToastNotifier() { return new FakeNotifier(); }
         static FakeManager() { InitApartment = Thread.CurrentThread.GetApartmentState(); }
         public static event FakeActivated OnActivated {
             add { SubscribeApartment = Thread.CurrentThread.GetApartmentState(); Interlocked.Increment(ref SubscriptionCount); }
@@ -88,6 +112,28 @@ try {
     if ([MarchSignal.DirectToast103]::RegistrationThreadId -eq $callerThread -or
         [MarchSignalTests.FakeManager]::SubscriptionCount -ne 1) { throw 'Registrar isolation or idempotence failed.' }
     Write-Host 'PASS: Dedicated MTA registrar, manager initialization, and single subscription (fake manager).'
+    [MarchSignal.DirectToast103]::SubmitToast([MarchSignalTests.FakeXml],[MarchSignalTests.FakeToast],'<toast/>',$id,5000,$null)
+    $last = [MarchSignalTests.FakeNotifier]::Last
+    if ($last.Tag -cne $id -or $last.Group -cne $id -or $last.Xml.Value -cne '<toast/>' -or $null -eq $last.ExpirationTime) {
+        throw 'MTA transport content mismatch.'
+    }
+    [MarchSignal.DirectToast103]::RemoveToast($id,5000)
+    if ([MarchSignalTests.FakeNotifier]::ThreadId -ne [MarchSignal.DirectToast103]::RegistrationThreadId -or
+        [MarchSignalTests.FakeHistory]::ThreadId -ne [MarchSignal.DirectToast103]::RegistrationThreadId -or
+        [MarchSignalTests.FakeHistory]::RemovedTag -cne $id -or [MarchSignalTests.FakeHistory]::RemovedGroup -cne $id) {
+        throw 'MTA transport thread or exact removal mismatch.'
+    }
+    $signal = [Threading.ManualResetEventSlim]::new($true)
+    try {
+        $cancelled = $false
+        try { [MarchSignal.DirectToast103]::SubmitToast([MarchSignalTests.FakeXml],[MarchSignalTests.FakeToast],'<toast/>','mr-abcdef0123456',5000,$signal) }
+        catch {
+            if ($_.Exception.GetBaseException() -isnot [OperationCanceledException]) { throw }
+            $cancelled = $true
+        }
+        if (-not $cancelled -or [MarchSignalTests.FakeNotifier]::Last.Tag -cne $id) { throw 'Cancelled submission was not rejected.' }
+    } finally { $signal.Dispose() }
+    Write-Host 'PASS: MTA toast transport, exact removal and pre-cancellation (fake WinRT types).'
 } finally {
     if (Test-Path -LiteralPath $testDirectory) { Remove-Item -LiteralPath $testDirectory -Recurse -Force }
 }

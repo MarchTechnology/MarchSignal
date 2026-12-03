@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0-rc.4 (experimental)
+
+- Serialize WinRT toast creation, Show and exact tag/group removal on the persistent MTA registrar.
+- Add bounded caller waits (5 s send, 1.5 s remove), cancellation/late cleanup and per-stage transport diagnostics.
+- Keep callback foreground/routing algorithm and native Read-Host unchanged.
+- Add fake WinRT transport contract tests. Actual Windows retest pending.
+
 ## 1.1.0-rc.3 (experimental)
 
 - Initialize Toolkit activation manager and subscribe on a dedicated process-lifetime MTA thread.
