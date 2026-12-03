@@ -1,6 +1,6 @@
 # M3 — PowerShell interaction feasibility
 
-Target: 1.2.0, subject to evidence. Stable v1.1.0 is unchanged. These probes are not a new runtime release.
+Target: 1.2.0. Explicit-scope runtime acceptance passed; final version verification and tag pending. This document preserves historical feasibility and candidate evidence.
 
 ## API boundaries
 
@@ -53,3 +53,7 @@ Tested a636e1f on PowerShell 7.6.10 STA. Six source test groups and installer PA
 ## M3-D focused release regression
 
 Use the installed rc.1, no reinstall. Two fresh consoles of the same version: initialize completion callbacks in A then B, verify receiver A for both. Block A with a native child sleep 120 seconds; in B invoke a scoped Read-Host, switch away and click INTERACTION before answering. Require receiver A != target B, verified foreground while both are blocked. When A finishes, close it; in B repeat scope and require receiver B. Test session-only InteractionEnabled=false in try/finally (restore original in-memory value), with module-qualified native Read-Host inside scope to avoid independent automatic proxy; no mi monitor or toast, native answer preserved. Test ordinary secure and masked Read-Host (dummy inputs only), and cancel a scope with Ctrl+C after clicking; no leftover monitor. Check current log slices by IDs, not earlier records. Scope may notify when an operation does not prompt; this is documented and intentional. No runtime changes or new hosted CI.
+
+### M3-D acceptance and v1.2.0 promotion — 2026-12-03
+
+Operator checklist 9/9 PASS with installed rc.1 runtime a636e1f. Eight distinct callbacks in the submitted D-stage interval (including three completion controls) verified FOCUSED on first attempt: 30,26,23,28,18,29,17,25 ms; mean 24.5 ms. D01 confirmed receiver different from target while operator ran a native 120-second child sleep and target awaited input: callback 23 ms, native send 11 ms, disposal 49 ms after stop. D02 after receiver exit: target takes over, activation 18 ms, send 9 ms, disposal 31 ms. D03 in-memory disable/native module-qualified input returned True, no scoped monitor in the interval, setting restored. D04 secure result type and masked display, D05 masked string result, D06 Ctrl+C cancellation and cleanup accepted. Five monitor lifecycles disposed, five exact removals, eight sends; no duplicate, timeout/error in the D-stage interval. C+D evidence: 17 distinct verified callbacks, mean 23.88 ms, range 17–30, on the tested Windows setup only. All planned M3 local runtime gates passed. Prepare v1.2.0 by changing only two runtime version labels; test probe accepts final version, documentation updated. Final source validation, installation and short smoke on version 1.2.0 remain pending before tag. Installer unchanged from 1.1.0; no repeat of earlier rollback suite required. Generic automatic detection deferred, not a completed feature. Actions remains manual-only; no hosted run requested.

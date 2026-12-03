@@ -15,3 +15,5 @@
 - D010: M3-A verified that native confirmation, mandatory binding and direct host choice bypass the current proxy, while explicit scoped monitoring works for direct choice. M3-B tests cooperative scopes before deciding product scope. Do not enable command-wide monitoring automatically: it can notify during ordinary processing with no prompt. Retain stable v1.1.0 until a justified candidate exists.
 
 - D011: M3-B accepted. Deliver only explicit opt-in interaction scopes in the candidate; do not claim automatic prompt detection. Separate config and neutral notification label, one scope monitor for nested operations in the same runspace. Defer generic host interception until a reliable supported extension point is established. Main unchanged.
+
+- D012: M3-C and M3-D acceptance passed. Promote the explicit scope feature to v1.2.0 with unchanged accepted runtime logic except two version labels. Do not claim transparent prompt detection or universal reliability; generic host interception remains deferred. Require final local source/install/smoke and annotated tag, not hosted CI. M4 prioritizes application-specific automatic integration.
