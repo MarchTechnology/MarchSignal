@@ -127,7 +127,7 @@ Use test focus to send a clickable notification after 5 seconds.
                 NpmLauncherResolverAvailable = [bool](Get-Command Resolve-MarchSignalCooperativeLaunch -CommandType Function -ErrorAction Ignore)
                 NpmProfileCooperative = [bool]((Get-Command npm -CommandType Function -ErrorAction Ignore).Definition -like '*# >>> MarchSignal cooperative npm >>>*')
                 PythonIntegrationEnabled = $global:MarchSignalConfig.PythonIntegrationEnabled
-                PythonLauncherAvailable = [bool](Get-Command Invoke-MarchSignalPython -CommandType Function -ErrorAction Ignore)
+                PythonLauncherAvailable = ((Get-Command Invoke-MarchSignalPython -CommandType Function -ErrorAction Ignore).ScriptBlock.File -ieq (Join-Path $global:MarchSignalRoot 'PythonIntegration.ps1'))
                 NpxLookupEnabled = $global:MarchSignalConfig.NpxLookupEnabled
                 NpxLookup = Get-MarchSignalNpxHookStatus
                 ReminderSeconds = $global:MarchSignalConfig.ReminderSeconds
