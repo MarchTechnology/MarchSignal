@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0-rc.3 (experimental)
+
+- Initialize Toolkit activation manager and subscribe on a dedicated process-lifetime MTA thread.
+- Add host and registrar apartment/thread status and registration log.
+- Test independent MTA registration and idempotence with a fake manager.
+- Preserve native Read-Host, monitor, notification payloads and foreground algorithm. Windows STA retest pending.
+
 ## 1.1.0-rc.2 (experimental)
 
 - Replace hidden Read-Host monitor process with an isolated in-process runspace.

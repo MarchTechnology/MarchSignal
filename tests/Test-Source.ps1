@@ -55,3 +55,39 @@ try { Show-MarchSignalToast @common -Action -ReadHost } catch {
 }
 if (-not $rejected) { throw 'Invalid Read-Host monitor ID was accepted.' }
 Write-Host 'PASS: Completion, Git action and Read-Host payload contracts (mocked).'
+
+# Test the native registrar with a fake manager in this disposable test process.
+# This tests COM apartment placement and idempotence, not Windows toast delivery.
+Add-Type -TypeDefinition @'
+using System;
+using System.Threading;
+namespace MarchSignalTests {
+    public sealed class FakeArgs { public string Argument { get; set; } }
+    public delegate void FakeActivated(FakeArgs args);
+    public static class FakeManager {
+        public static readonly ApartmentState InitApartment;
+        public static ApartmentState SubscribeApartment;
+        public static int SubscriptionCount;
+        static FakeManager() { InitApartment = Thread.CurrentThread.GetApartmentState(); }
+        public static event FakeActivated OnActivated {
+            add { SubscribeApartment = Thread.CurrentThread.GetApartmentState(); Interlocked.Increment(ref SubscriptionCount); }
+            remove {}
+        }
+    }
+}
+'@ -ErrorAction Stop
+$testDirectory = Join-Path ([IO.Path]::GetTempPath()) ('MarchSignal-test-' + [guid]::NewGuid().ToString('N'))
+try {
+    $callerThread = [Environment]::CurrentManagedThreadId
+    [MarchSignal.DirectToast103]::Register([MarchSignalTests.FakeManager],$testDirectory)
+    [MarchSignal.DirectToast103]::Register([MarchSignalTests.FakeManager],$testDirectory)
+    if (-not [MarchSignal.DirectToast103]::Registered) { throw 'Registrar not ready.' }
+    if ([MarchSignal.DirectToast103]::RegistrationApartment -ne 'MTA' -or
+        [MarchSignalTests.FakeManager]::InitApartment -ne [Threading.ApartmentState]::MTA -or
+        [MarchSignalTests.FakeManager]::SubscribeApartment -ne [Threading.ApartmentState]::MTA) { throw 'Manager was not initialized and subscribed in MTA.' }
+    if ([MarchSignal.DirectToast103]::RegistrationThreadId -eq $callerThread -or
+        [MarchSignalTests.FakeManager]::SubscriptionCount -ne 1) { throw 'Registrar isolation or idempotence failed.' }
+    Write-Host 'PASS: Dedicated MTA registrar, manager initialization, and single subscription (fake manager).'
+} finally {
+    if (Test-Path -LiteralPath $testDirectory) { Remove-Item -LiteralPath $testDirectory -Recurse -Force }
+}

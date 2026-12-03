@@ -78,17 +78,58 @@ namespace MarchSignal {
     public static class DirectToast103 {
         static readonly object Gate = new object();
         static readonly object LogGate = new object();
-        static Delegate callback;
+        // Keep the COM apartment alive until process exit, independently of the host runspace.
+        static System.Threading.Tasks.Task<Delegate> registration;
         static string directory;
+        static string registrationApartment = "Not initialized";
+        static int registrationThreadId;
+        [DllImport("ole32.dll")] static extern int CoInitializeEx(IntPtr reserved, uint coInit);
+        [DllImport("ole32.dll")] static extern void CoUninitialize();
         [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint owner);
-        public static bool Registered { get { lock (Gate) return callback != null; } }
+        public static bool Registered {
+            get { lock (Gate) return registration != null && registration.Status == System.Threading.Tasks.TaskStatus.RanToCompletion; }
+        }
+        public static string RegistrationApartment { get { return Registered ? registrationApartment : "Not initialized"; } }
+        public static int RegistrationThreadId { get { return Registered ? registrationThreadId : 0; } }
+
         public static void Register(Type manager, string dataDirectory) {
+            System.Threading.Tasks.Task<Delegate> pending;
             lock (Gate) {
-                if (callback != null) return;
-                directory = Path.GetFullPath(dataDirectory);
-                Directory.CreateDirectory(directory);
+                if (registration == null) {
+                    directory = Path.GetFullPath(dataDirectory);
+                    Directory.CreateDirectory(directory);
+                    var ready = new System.Threading.Tasks.TaskCompletionSource<Delegate>(
+                        System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
+                    var worker = new Thread(() => RegisterOnMta(manager, ready));
+                    worker.Name = "MarchSignal.COM.MTA";
+                    worker.IsBackground = true;
+                    worker.SetApartmentState(ApartmentState.MTA);
+                    registration = ready.Task;
+                    try { worker.Start(); }
+                    catch (Exception ex) { ready.TrySetException(ex); }
+                }
+                pending = registration;
+            }
+            // A failure or timeout does not start a second registrar in the same process.
+            if (!pending.Wait(TimeSpan.FromSeconds(8)))
+                throw new TimeoutException("MarchSignal MTA registration did not become ready. Restart PowerShell if registration remains unavailable.");
+            pending.GetAwaiter().GetResult();
+        }
+
+        static void RegisterOnMta(Type manager, System.Threading.Tasks.TaskCompletionSource<Delegate> ready) {
+            bool initialized = false;
+            try {
+                // COINIT_MULTITHREADED = 0. S_OK and S_FALSE both require balancing.
+                int hr = CoInitializeEx(IntPtr.Zero, 0);
+                if (hr < 0) Marshal.ThrowExceptionForHR(hr);
+                initialized = true;
+                if (Thread.CurrentThread.GetApartmentState() != ApartmentState.MTA)
+                    throw new InvalidOperationException("Registration thread is not MTA.");
+                // Toolkit static initialization can itself register the COM class factory.
+                // The caller must not have initialized the Toolkit manager earlier.
+                System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(manager.TypeHandle);
                 var ev = manager.GetEvent("OnActivated", BindingFlags.Public | BindingFlags.Static);
                 if (ev == null) throw new InvalidOperationException("Toolkit OnActivated event missing.");
                 var invoke = ev.EventHandlerType.GetMethod("Invoke");
@@ -98,8 +139,24 @@ namespace MarchSignal {
                 var method = typeof(DirectToast103).GetMethod("Handle", BindingFlags.Public | BindingFlags.Static);
                 var handler = Delegate.CreateDelegate(ev.EventHandlerType, method, true);
                 ev.AddEventHandler(null, handler);
-                callback = handler;
+                registrationApartment = Thread.CurrentThread.GetApartmentState().ToString();
+                registrationThreadId = Environment.CurrentManagedThreadId;
+                WriteRegistrationLog("REGISTERED APARTMENT=" + registrationApartment + " THREAD=" + registrationThreadId);
+                ready.TrySetResult(handler);
+                // No PowerShell scriptblock or message pump is required by this MTA thread.
+                Thread.Sleep(Timeout.Infinite);
+            } catch (Exception ex) {
+                WriteRegistrationLog("ERROR TYPE=" + ex.GetBaseException().GetType().Name);
+                ready.TrySetException(ex);
+            } finally {
+                if (initialized) CoUninitialize();
             }
+        }
+        static void WriteRegistrationLog(string message) {
+            try {
+                File.AppendAllText(Path.Combine(directory, "callback-registration.log"),
+                    Time(DateTime.Now) + " PID=" + Environment.ProcessId + " EVENT=" + message + Environment.NewLine);
+            } catch {}
         }
         static void WriteLog(string message) {
             lock (LogGate) {

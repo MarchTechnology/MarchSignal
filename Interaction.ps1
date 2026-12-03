@@ -27,6 +27,8 @@ function Initialize-MarchSignalDirectActivation {
     }
     if (-not [MarchSignal.DirectToast103]::Registered) {
         Import-Module BurntToast -MinimumVersion 1.1.0 -Global -ErrorAction Stop
+        # Only load the Toolkit assemblies on the caller; do not call its manager
+        # methods before the dedicated MTA registrar performs first initialization.
         [MarchSignal.DirectToast103]::Register(
             [Microsoft.Toolkit.Uwp.Notifications.ToastNotificationManagerCompat],
             (Join-Path $env:LOCALAPPDATA 'MarchSignal')
