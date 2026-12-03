@@ -85,3 +85,5 @@
 - D045: accept guarded same-path FNM runtime identity and regression evidence; preserve historical unguarded failure. Repeat actual N07–N09 with guard and measure baseline/unguarded/guarded invocation costs using private copied runtime files, rotating mode order. Persistent registration and release remain gated; no installed changes.
 
 - D046: accept guarded timing and automated N07-R–N09-R contracts, preserve operator checklist 14/15 and investigate N07-R discrepancy before persistent wiring. Completion toast may be legitimate; do not classify unseen notification from callback logs or make speculative runtime changes. No repeat of successful benchmark or other cases needed.
+
+- D047: operator clarified N07-R observation was permissible SUCCESS/COMPLETION; reconcile 15/15 without changing completion logic. Prepare rc.3 opt-in session-lifetime npx routing (default off), shared tested primitives, owned handler/candidate lifecycle and installer tracking. Validate source and disposable lifecycle before installation; preserve native and custom launchers. No stable promotion or Actions; shared foreground gate open.
