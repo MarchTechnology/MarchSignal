@@ -7,16 +7,20 @@ param(
     [switch]$ActualNpm,
     [switch]$PersistentNpm,
     [switch]$TemporaryNpx,
-    [switch]$LookupNpx
+    [switch]$LookupNpx,
+    [switch]$PersistentNpx
 )
 $ErrorActionPreference = 'Stop'
 if ($LookupNpx) { $TemporaryNpx = $true }
+if ($PersistentNpx -and ($Launcher -ne 'npx' -or $Cooperative -or $ActualNpm -or $PersistentNpm -or $TemporaryNpx)) { throw 'PersistentNpx requires npx and no other launch mode.' }
 if ($ActualNpm -and ($Cooperative -or $Launcher -ne 'npm')) { throw 'ActualNpm requires npm and cannot be combined with Cooperative.' }
 if ($TemporaryNpx -and ($ActualNpm -or $Cooperative -or $PersistentNpm -or $Launcher -ne 'npx')) { throw 'TemporaryNpx requires npx and no other launch mode.' }
 $PSNativeCommandUseErrorActionPreference = $false
 $status = MarchSignal status
-if ($status.Version -notin '1.3.0-rc.1','1.3.0-rc.2') { throw 'Expected installed rc.1 or rc.2.' }
-if ($PersistentNpm -and ($ActualNpm -or $Cooperative -or $Launcher -ne 'npm' -or $status.Version -ne '1.3.0-rc.2' -or -not $status.NpmProfileCooperative -or -not $status.NpmLauncherResolverAvailable)) { throw 'PersistentNpm requires the installed rc.2 cooperative profile.' }
+if ($status.Version -notin '1.3.0-rc.1','1.3.0-rc.2','1.3.0-rc.3') { throw 'Expected installed candidate rc.1, rc.2 or rc.3.' }
+if ($PersistentNpx -and ($status.Version -ne '1.3.0-rc.3' -or -not $status.NpxLookupEnabled -or -not $status.NpxLookup.Active)) { throw 'PersistentNpx requires active installed rc.3 opt-in.' }
+if ($TemporaryNpx -and $status.Version -eq '1.3.0-rc.3' -and $status.NpxLookup.Active) { throw 'Disable persistent lookup before temporary routing tests.' }
+if ($PersistentNpm -and ($ActualNpm -or $Cooperative -or $Launcher -ne 'npm' -or $status.Version -notin '1.3.0-rc.2','1.3.0-rc.3' -or -not $status.NpmProfileCooperative -or -not $status.NpmLauncherResolverAvailable)) { throw 'PersistentNpm requires the installed rc.2 or rc.3 cooperative profile.' }
 if ($TemporaryNpx -and ($status.Version -ne '1.3.0-rc.2' -or -not $status.NpmLauncherResolverAvailable)) { throw 'TemporaryNpx requires installed rc.2.' }
 if (-not $IsWindows -or $Host.Name -ne 'ConsoleHost' -or [Console]::IsInputRedirected -or [Console]::IsOutputRedirected) { throw 'Interactive Windows ConsoleHost required.' }
 if ((Test-Path Env:NODE_OPTIONS) -or $env:CI -or @(Get-ChildItem Env: | Where-Object Name -Match '^(npm_config_|MARCHSIGNAL_(NPM_|PROBE_))').Count) { throw 'Existing configuration/diagnostic environment present.' }
@@ -82,7 +86,7 @@ console.log('PASS: Package child has no diagnostic context.');
     if ($LASTEXITCODE -ne 0 -or -not [IO.File]::Exists($tar)) { throw 'Fixture pack failed.' }
     $nativeArgs = @()
     if ($Case -eq 'Passthrough') {
-        if ($Launcher -ne 'npm' -and -not $TemporaryNpx) { throw 'Use npm or TemporaryNpx for Passthrough.' }
+        if ($Launcher -ne 'npm' -and -not $TemporaryNpx -and -not $PersistentNpx) { throw 'Use npm, TemporaryNpx or PersistentNpx for Passthrough.' }
         $nativeArgs = @('--version')
     } else {
         if ($Launcher -eq 'npm') { $nativeArgs += 'exec' }
@@ -97,7 +101,36 @@ console.log('PASS: Package child has no diagnostic context.');
     }
     $start = [DateTimeOffset]::UtcNow
     $global:LASTEXITCODE = -9999
-    if ($TemporaryNpx) {
+    if ($PersistentNpx) {
+        # Use only the loaded installed functions/handler; no temporary registration.
+        $owned = $global:MarchSignalNpxRegistration
+        $candidatePath = $global:MarchSignalNpxCandidatePath
+        $originalShimHash = Get-MarchSignalLauncherFingerprint $npx.Source
+        $beforeHook = Get-MarchSignalNpxHookStatus
+        if ($Case -eq 'Passthrough') {
+            $runner = { $versionFlag = '--version'; npx $versionFlag }
+        } else {
+            if (-not (Test-MarchSignalLauncherArguments -ArgumentList $nativeArgs)) { throw 'Unsupported synthetic fixture arguments.' }
+            $statement = 'npx ' + (($nativeArgs | ForEach-Object { "'" + $_ + "'" }) -join ' ')
+            if (-not (Test-MarchSignalNpxLiteralInvocation -Statement $statement -ArgumentList $nativeArgs)) { throw 'Synthetic literal fixture rejected.' }
+            $runner = [scriptblock]::Create($statement)
+        }
+        & $runner
+        $actualExit = $global:LASTEXITCODE
+        try {
+            $afterHook = Get-MarchSignalNpxHookStatus
+            $after = Get-Command npx -ErrorAction Stop
+            if (-not $afterHook.Active -or -not [object]::ReferenceEquals($owned,$global:MarchSignalNpxRegistration) -or
+                $candidatePath -cne $global:MarchSignalNpxCandidatePath -or -not [IO.File]::Exists($candidatePath) -or
+                ($afterHook.Redirects-$beforeHook.Redirects) -ne 1 -or
+                $afterHook.RuntimeIdentityRejections -ne $beforeHook.RuntimeIdentityRejections -or
+                $afterHook.ChangedFileRejections -ne $beforeHook.ChangedFileRejections -or
+                $after.CommandType -ne 'ExternalScript' -or $after.Source -cne $npx.Source -or
+                (Get-MarchSignalLauncherFingerprint $after.Source) -cne $originalShimHash) { throw 'Persistent npx routing or ownership contract differs.' }
+            Write-Host 'PASS: Installed persistent npx redirected once; same owned handler and candidate preserved.'
+            Write-Host 'PASS: Original npx resolution and shim fingerprint preserved.'
+        } finally { $global:LASTEXITCODE = $actualExit }
+    } elseif ($TemporaryNpx) {
         $originalShimHash = Get-MarchSignalLauncherFingerprint $npx.Source
         $candidatePath = Join-Path $work 'npx-candidate.ps1'
         New-MarchSignalNpxRuntimeCandidate -ShimPath $npx.Source -Destination $candidatePath
@@ -185,7 +218,7 @@ console.log('PASS: Package child has no diagnostic context.');
     $records = @(Get-Content -LiteralPath $log -Tail 100 -ErrorAction Stop | ForEach-Object {
         try { ConvertFrom-Json -InputObject $_ -DateKind String } catch {}
     } | Where-Object { $_.Pid -eq $PID -and [DateTimeOffset]::Parse($_.Utc) -ge $start })
-    if (($ActualNpm -or $PersistentNpm -or $TemporaryNpx) -and $Case -eq 'Passthrough') {
+    if (($ActualNpm -or $PersistentNpm -or $TemporaryNpx -or $PersistentNpx) -and $Case -eq 'Passthrough') {
         if ($records.Count -ne 0) { throw 'Original native passthrough unexpectedly invoked adapter.' }
         $record = [pscustomobject]@{Mode='OriginalNative';Ready=$false;BeginCount=0;EndCount=0;ActiveAtExit=0;MonitorStarts=0;MonitorStops=0;MonitorIds=@();StopReason='NotStarted';ErrorType=$null}
     } else {
@@ -197,7 +230,7 @@ console.log('PASS: Package child has no diagnostic context.');
     $childOK = if ($Case -in 'Accept','Yes') { [IO.File]::Exists((Join-Path $project 'child-check.ok')) } else { $null }
     $envOK = Test-ProbeEnvironmentSnapshot -Snapshot $before
     $remaining = @(Get-Runspace | Where-Object { $_.Name -like 'MarchSignal.Npm.*' -or $_.Name -like 'MarchSignal.ReadHost.*' }).Count
-    $modeOK = if ($Case -eq 'Passthrough') { $record.Mode -eq $(if ($ActualNpm -or $PersistentNpm -or $TemporaryNpx) { 'OriginalNative' } else { 'Passthrough' }) -and -not $record.Ready -and $record.StopReason -eq 'NotStarted' } else { $record.Mode -eq 'Bridge' -and $record.Ready -and $record.StopReason -eq 'ParentFinished' }
+    $modeOK = if ($Case -eq 'Passthrough') { $record.Mode -eq $(if ($ActualNpm -or $PersistentNpm -or $TemporaryNpx -or $PersistentNpx) { 'OriginalNative' } else { 'Passthrough' }) -and -not $record.Ready -and $record.StopReason -eq 'NotStarted' } else { $record.Mode -eq 'Bridge' -and $record.Ready -and $record.StopReason -eq 'ParentFinished' }
     $pass = $modeOK -and -not $record.ErrorType -and $exitCode -eq $expectedExit -and $record.BeginCount -eq $expected -and
         $record.EndCount -eq $expected -and $record.ActiveAtExit -eq 0 -and $record.MonitorStarts -eq $expected -and
         $record.MonitorStops -eq $expected -and $childOK -ne $false -and $envOK -and $remaining -eq 0
