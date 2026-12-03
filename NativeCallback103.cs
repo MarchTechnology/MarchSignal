@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Text;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.IO;
@@ -16,6 +17,8 @@ namespace MarchSignal {
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+        [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+        static extern int GetClassName(IntPtr h, StringBuilder name, int capacity);
         [StructLayout(LayoutKind.Sequential)] struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
         [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
         [StructLayout(LayoutKind.Sequential)] struct FLASHWINFO { public uint cbSize; public IntPtr hwnd; public uint flags; public uint count; public uint timeout; }
@@ -28,8 +31,39 @@ namespace MarchSignal {
             uint p; GetWindowThreadProcessId(h, out p);
             return owner != 0 && p == owner && IsWindow(h) && IsWindowVisible(h);
         }
+        // Fixed classifications only: no arbitrary window titles, class strings,
+        // executable paths, keyboard/mouse contents, or raw last-input timestamps.
+        static string ClassifyForeground(string value) {
+            if (String.Equals(value, "ApplicationManager_DesktopShellWindow", StringComparison.Ordinal)) return "DESKTOP_SHELL";
+            if (String.Equals(value, "Windows.UI.Core.CoreWindow", StringComparison.Ordinal)) return "CORE_WINDOW";
+            if (String.Equals(value, "ConsoleWindowClass", StringComparison.Ordinal)) return "CONSOLE";
+            if (String.Equals(value, "Chrome_WidgetWin_1", StringComparison.Ordinal)) return "CHROMIUM_WINDOW";
+            return String.IsNullOrEmpty(value) ? "UNKNOWN" : "OTHER";
+        }
+        static void DescribeInitialForeground(Result result) {
+            try {
+                IntPtr hwnd = result.InitialForeground;
+                if (hwnd == IntPtr.Zero) return;
+                uint owner, again;
+                uint thread = GetWindowThreadProcessId(hwnd, out owner);
+                var name = new StringBuilder(256);
+                int length = GetClassName(hwnd, name, name.Capacity);
+                uint threadAgain = GetWindowThreadProcessId(hwnd, out again);
+                if (thread != 0 && owner != 0 && owner == again && thread == threadAgain && IsWindow(hwnd)) {
+                    result.InitialOwnerPid = owner;
+                    result.InitialClass = ClassifyForeground(length > 0 ? name.ToString() : null);
+                }
+            } catch { /* optional metadata must not abort activation */ }
+        }
+        static string ClassifyInputGuard(bool initialKnown, bool retryKnown, uint initial, uint current) {
+            if (!initialKnown) return "INITIAL_UNKNOWN";
+            if (!retryKnown) return "RETRY_UNKNOWN";
+            return initial == current ? "UNCHANGED" : "CHANGED";
+        }
         public sealed class Result {
-            public bool Accepted, Verified;
+            public bool Accepted, Verified, FlashRequested, InitialInputKnown;
+            public uint InitialOwnerPid;
+            public string InitialClass = "UNKNOWN", InputGuard = "NOT_CHECKED";
             public int Attempts;
             public long ElapsedMs;
             public IntPtr InitialForeground, Foreground;
@@ -39,6 +73,8 @@ namespace MarchSignal {
             var r = new Result(); var sw = Stopwatch.StartNew();
             r.InitialForeground = GetForegroundWindow();
             uint initialInput; bool haveInput = Input(out initialInput);
+            r.InitialInputKnown = haveInput;
+            DescribeInitialForeground(r);
             int[] due = {0, 80, 200, 400};
             int next = 0;
             try {
@@ -52,8 +88,10 @@ namespace MarchSignal {
                     if (fg != IntPtr.Zero && fg != r.InitialForeground) { r.Reason = "FOREGROUND_CHANGED"; break; }
                     if (next < due.Length && sw.ElapsedMilliseconds >= due[next]) {
                         if (next > 0) {
-                            uint now;
-                            if (!haveInput || !Input(out now) || now != initialInput) { r.Reason = "INPUT_CHANGED_OR_UNKNOWN"; break; }
+                            uint now = 0;
+                            bool retryKnown = haveInput && Input(out now);
+                            r.InputGuard = ClassifyInputGuard(haveInput, retryKnown, initialInput, now);
+                            if (r.InputGuard != "UNCHANGED") { r.Reason = "INPUT_CHANGED_OR_UNKNOWN"; break; }
                         }
                         bool ok = SetForegroundWindow(h);
                         r.Accepted |= ok; r.Attempts++;
@@ -66,6 +104,7 @@ namespace MarchSignal {
                 if (!r.Verified && String.IsNullOrEmpty(r.Reason)) r.Reason = "TIMEOUT";
                 if (!r.Verified && Valid(h, owner)) {
                     var f = new FLASHWINFO { cbSize = (uint)Marshal.SizeOf(typeof(FLASHWINFO)), hwnd = h, flags = 3, count = 3, timeout = 0 };
+                    r.FlashRequested = true;
                     FlashWindowEx(ref f);
                 }
                 return r;
@@ -356,8 +395,8 @@ namespace MarchSignal {
                         // No PowerShell commands, scriptblocks or runspace are invoked here.
                         var result = NativeActivation103.Focus(hwnd, expectedOwner);
                         WriteLog(String.Format(CultureInfo.InvariantCulture,
-                            "{0} MODE=DOTNET KIND={1} RECEIVER={2} TARGET_PID={3} TARGET_HWND={4} FocusReturn={5} Foreground={6} VERIFIED={7} ATTEMPTS={8} RETURNS={9} InitialForeground={10} ElapsedMs={11} Reason={12} Received={13} Thread={14} MONITOR={15}",
-                            Time(DateTime.Now),kind,receiver,targetPid,hwnd,result.Accepted,result.Foreground,result.Verified,result.Attempts,result.Returns,result.InitialForeground,result.ElapsedMs,result.Reason,Time(received),Environment.CurrentManagedThreadId,monitor));
+                            "{0} MODE=DOTNET KIND={1} RECEIVER={2} TARGET_PID={3} TARGET_HWND={4} FocusReturn={5} Foreground={6} VERIFIED={7} ATTEMPTS={8} RETURNS={9} InitialForeground={10} ElapsedMs={11} Reason={12} Received={13} Thread={14} MONITOR={15} InitialOwnerPid={16} InitialClass={17} InitialInputKnown={18} InputGuard={19} FlashRequested={20}",
+                            Time(DateTime.Now),kind,receiver,targetPid,hwnd,result.Accepted,result.Foreground,result.Verified,result.Attempts,result.Returns,result.InitialForeground,result.ElapsedMs,result.Reason,Time(received),Environment.CurrentManagedThreadId,monitor,result.InitialOwnerPid,result.InitialClass,result.InitialInputKnown,result.InputGuard,result.FlashRequested));
                     }
                 }
             } catch (Exception ex) {

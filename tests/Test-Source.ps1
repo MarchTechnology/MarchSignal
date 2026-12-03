@@ -16,6 +16,32 @@ Add-Type -Path (Join-Path $root 'NativeCallback103.cs') -ErrorAction Stop
 if (-not [MarchSignal.DirectToast103].GetMethod('Handle')) { throw 'Native callback unavailable.' }
 Write-Host 'PASS: PowerShell parser, default configuration, and callback compilation.'
 
+# Pure diagnostic classification tests. No Win32 foreground calls.
+$flags = [Reflection.BindingFlags]::NonPublic -bor [Reflection.BindingFlags]::Static
+$activation = [MarchSignal.NativeActivation103]
+$guard = $activation.GetMethod('ClassifyInputGuard',$flags)
+$classify = $activation.GetMethod('ClassifyForeground',$flags)
+foreach ($case in @(
+    @{ Arguments = [object[]]@($false,$false,[uint32]0,[uint32]0); Expected = 'INITIAL_UNKNOWN' }
+    @{ Arguments = [object[]]@($true,$false,[uint32]10,[uint32]0); Expected = 'RETRY_UNKNOWN' }
+    @{ Arguments = [object[]]@($true,$true,[uint32]10,[uint32]10); Expected = 'UNCHANGED' }
+    @{ Arguments = [object[]]@($true,$true,[uint32]10,[uint32]11); Expected = 'CHANGED' }
+    @{ Arguments = [object[]]@($true,$true,[uint32]10,[uint32]9); Expected = 'CHANGED' }
+)) {
+    if ($guard.Invoke($null,$case.Arguments) -cne $case.Expected) { throw 'Input guard diagnostic contract failed.' }
+}
+foreach ($case in @(
+    @{ Value = 'ApplicationManager_DesktopShellWindow'; Expected = 'DESKTOP_SHELL' }
+    @{ Value = 'Windows.UI.Core.CoreWindow'; Expected = 'CORE_WINDOW' }
+    @{ Value = 'ConsoleWindowClass'; Expected = 'CONSOLE' }
+    @{ Value = 'Chrome_WidgetWin_1'; Expected = 'CHROMIUM_WINDOW' }
+    @{ Value = 'Synthetic arbitrary window class'; Expected = 'OTHER' }
+    @{ Value = ''; Expected = 'UNKNOWN' }
+)) {
+    if ($classify.Invoke($null,[object[]]@($case.Value)) -cne $case.Expected) { throw 'Foreground class diagnostic contract failed.' }
+}
+Write-Host 'PASS: Foreground metadata classification and conservative input guard contracts (no Win32 activation).'
+
 # Isolated renderer contract: stub BurntToast, never send a real toast or register COM.
 . (Join-Path $root 'Interaction.ps1')
 function Initialize-MarchSignalDirectActivation {}
