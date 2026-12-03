@@ -99,3 +99,5 @@
 - D052: accept installed lifecycle/startup 14/14; record uncontrolled whole-profile startup timing observations for M6, not a measured npx cost. Perform rc.3 -> rc.2 -> rc.3 verified snapshot round trip using checkout rc.3 installer, preserve exact opted-in config and backups. No source change, stable promotion or Actions; shared CORE_WINDOW open.
 
 - D053: preserve partial rollback R01-R04 PASS and R09 preflight stop at rc.2; intermediate R05-R08 evidence absent. Resume from verified rc.2 using preserved checkpoint and rc.3 recovery snapshot; no source fix until evidence of defect. No repeat R01-R04.
+
+- D054: accept R05-R07; snapshot hashes pass but raw JSON boolean preflight stops before restore. Validate effective config through hash-verified snapshot loader (default-true keys may be absent); retain raw presence diagnostics and exact config bytes. Resume only R08 then R09-R11; no installer/runtime source changes.
