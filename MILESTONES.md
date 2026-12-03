@@ -5,7 +5,7 @@
 | M0 | MarchNotify 1.0.2 completion, Git interaction, direct callback, multi-window routing, failover, cleanup | Runtime PASS on original name |
 | M1 | MarchSignal repository bootstrap, namespace migration, Git updater, installer and rollback | Nine primary acceptance checks and shared installer rollback PASS |
 | M2 | Read-Host ordinary, secure and masked input, reminders, cancellation and regression | Complete: v1.1.0 local acceptance PASS and annotated tag published |
-| M3 | PowerShell confirmation and mandatory parameters | Planned; host-specific feasibility required |
+| M3 | PowerShell confirmation and mandatory parameters | M3-A feasibility probes prepared; runtime unchanged |
 | M4 | npm/pnpm, SSH, Python and other CLI interaction | Planned; per-application detection, not universal |
 
 M1 acceptance: F11 cold start 5/5, F13 receiver failover, F14 completion, F15 single-session action, F16 all sessions blocked, plus migration and rollback. Old-name evidence does not prove the renamed package.
@@ -75,3 +75,7 @@ Tested main commit 81ed3f67c8037a726fc30ffff950b9214e2832dd. Git diff validation
 ### v1.1.0 tag publication — 2026-12-03
 
 Operator Git output confirms annotated v1.1.0 tag creation and successful push to origin, pointing to accepted documentation commit 2ffb0eb220268d5c795d6996abc38f00439ac050. M2 closed. No separate GitHub Release object is claimed. Main stays on stable runtime; GitHub Actions manual-only. Begin M3 feasibility in feat/powershell-interaction; no installation or runtime changes for initial probes.
+
+### M3-A — feasibility probe gate
+
+Begin from the published v1.1.0 baseline. Add opt-in tests for native confirmation, missing mandatory parameter, direct host methods, Read-Host control and explicitly instrumented choice. No installed files changed. Native prompts are expected to bypass command-name proxy, but results are pending; no claim of automatic detection. See docs/POWERSHELL_INTERACTION_FEASIBILITY.md.

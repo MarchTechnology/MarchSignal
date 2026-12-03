@@ -31,3 +31,5 @@ Current release policy supersedes earlier historical CI gates: do not add automa
 Latest release evidence: final v1.1.0 smoke 2/2 PASS, 24/20 ms, both first-attempt verified. All local gates closed; documentation-only finalization. Exact shell hook blob passed independent POSIX syntax validation. Tag publication pending. No new hosted CI execution requested.
 
 Final M2: operator confirmed successful publication of v1.1.0 annotated Git tag, pointing to 2ffb0eb. No separate GitHub Release object is asserted. M3 begins as opt-in diagnostic probes only.
+
+M3-A: use tests/Invoke-InteractionProbe.ps1 in the already installed stable console. The explicit ScopedChoice case reuses the existing monitor only as a feasibility control. No version increment or runtime installation; collect native outcome, monitor start count, click behavior and cleanup. No hosted CI.

@@ -9,3 +9,5 @@
 
 - D007: local-first validation. Required gates are local source/contract tests and interactive Windows acceptance, including rollback when installer changes. GitHub Actions is optional, manual dispatch only; no routine push/PR builds or documentation-only runs. Operator requested minimizing unnecessary Actions usage; workflow #17 never started due to account billing lock. Preserve historical failure evidence; do not describe hosted CI as passed. Use hosted automation only for a concrete need. No billing or organization policy changes.
 - D008: promote the accepted rc.4 implementation to v1.1.0 without runtime logic changes; final version label verification and release tag follow. Do not require repetition of the entire runtime suite for documentation/version-label-only changes.
+
+- D009: M3 starts with non-invasive opt-in probes. Do not infer generic input waits from command duration or inactivity, alter native confirmation semantics, replace ConsoleHost, patch private PowerShell internals or intercept credentials. Explicit scoped instrumentation is a separate capability from automatic detection. Promote only evidence-supported scope.
