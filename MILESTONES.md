@@ -3,11 +3,23 @@
 | ID | Scope | Status |
 |---|---|---|
 | M0 | MarchNotify 1.0.2 completion, Git interaction, direct callback, multi-window routing, failover, cleanup | Runtime PASS on original name |
-| M1 | MarchSignal repository bootstrap, namespace migration, Git updater, installer and rollback | Source import; Windows acceptance pending |
+| M1 | MarchSignal repository bootstrap, namespace migration, Git updater, installer and rollback | Nine primary acceptance checks PASS after isolated F13 retest; rollback and hosted CI pending |
 | M2 | Read-Host ordinary, secure and masked input, reminders, cancellation and regression | Candidate; not stable |
 | M3 | PowerShell confirmation and mandatory parameters | Planned; host-specific feasibility required |
 | M4 | npm/pnpm, SSH, Python and other CLI interaction | Planned; per-application detection, not universal |
 
 M1 acceptance: F11 cold start 5/5, F13 receiver failover, F14 completion, F15 single-session action, F16 all sessions blocked, plus migration and rollback. Old-name evidence does not prove the renamed package.
+
+## 2026-12-03 — M1 migration evidence
+
+Tested source commit: `8b92c29a370c939941d7bd2f6850f5b9ea59984f` on PowerShell 7.6.10. Clone, source parser/default-config/C# compilation, installer migration and backup, status hooks, and three foreground activations passed. Completion activation durations: 18 and 25 ms; Git action: 24 ms; all VERIFIED=True, ATTEMPTS=1, Reason=FOCUSED. LegacyProtocolRegistered=False. Remaining: renamed cold-start, cross-session blocking/failover, updater, and rollback verification. No release tag yet. GitHub Actions remains independently unverified; local source test passed.
+
+## 2026-12-03 — M1 regression evidence
+
+Tested commit `baf989d1444e0291caf7c344f16b663f908593e4` with PowerShell 7.6.10. Explicit update from an unrelated working directory succeeded (fast-forward and installer backup); checkout clean. F11: five independent cold-start activations verified (20, 24, 24, 17, 27 ms). F16: two cross-process ACTION activations verified (23 and 24 ms); user confirmed blocked-session test PASS. F13: receiver successfully changed from the closed process to the remaining session, but foreground activation failed (three false API returns, 407 ms, INPUT_CHANGED_OR_UNKNOWN). Therefore end-to-end F13 FAIL, receiver handover itself PASS. Across the supplied MarchSignal log: 13/14 verified; successful focus durations 17–28 ms, mean 22.8 ms. No source change in response to this single failure: repeat isolated F13 with Start-Sleep -Seconds 7, one completion toast per command, no competing input after click. The existing test focus command may emit a manual toast and an automatic completion toast at the 5-second default threshold. Windows foreground restrictions are documented in Microsoft Learn SetForegroundWindow; do not bypass input/focus safeguards. Rollback and GitHub Actions remain unverified; no release tag yet.
+
+## 2026-12-03 — M1 isolated F13 retest
+
+No callback code changed since the tested baseline. Two initial activations succeeded (24 and 21 ms); after the original receiver exited, the remaining console received its own callback and obtained foreground in 21 ms (VERIFIED=True, ATTEMPTS=1). Operator checklist reports all three post-failover activations PASS; only one is present in the submitted log. F13 retest PASS; prior failure retained as historical evidence. All nine primary checks now pass. Cumulative distinct submitted log records: 16/17 verified; successful mean 22.6 ms (17–28 ms). Proceed with M2 candidate testing on feat/read-host without promoting it to main. Rollback and hosted CI are still open release gates; no stable tag yet.
 
 Feature branch feat/read-host contains the experimental implementation. F17–F22 and regression remain pending. Keep main on the baseline until acceptance.
