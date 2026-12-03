@@ -133,3 +133,5 @@
 - D069: close M4-D2-A typed assertion regression 6/6 and accept M4-D2-B 16/16, including synthetic hidden input and 27 simulated cases. Reuse existing bounded trace consumer for fixed Python notification fixture, test-only; no automatic arbitrary-script hook or real cancellation acceptance. Require negative control, exact prompt lifecycle and callback correlation, cleanup, no credential data.
 
 - D070: M4-D2-C1 partial 20/21 from actual logs; N01/N02 PASS, N03 bridge/callback/removal/integrity PASS but child combined validation FAIL. Separate synthetic MATCH and restoration evidence and retry N03 only, with no hidden input payload logging or production changes.
+
+- D071: accept M4-D2-C1 cumulative 21/21; N03 retry MATCH and verified callback 20ms, all cleanup PASS. Proceed with native EOF and controlled termination of only the fixture-owned Python process after correlated SENT. Missing END is expected only for forced child death; require parent-driven cleanup. Actual Ctrl+C and parent crash not accepted; no persistent hooks or runtime changes.
