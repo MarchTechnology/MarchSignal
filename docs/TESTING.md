@@ -48,3 +48,7 @@ Operator reported all 22 items PASS. R10 has matching transport, monitor, callba
 ### Rollback acceptance result and final CI gate
 
 Rollback/reinstall operator and hash evidence accepted: 16/16 checklist, 15/15 restored file/profile hashes, 15/15 final installation/profile/config hashes. Post-reinstall Read-Host, completion and Git action all verified FOCUSED on first attempt. No more local regression repetition needed unless runtime changes. Latest inspected hosted workflow run 47038008197 failed with no steps and unavailable logs. Inspect its authenticated summary annotations and source job before changing workflow or runner settings; retain CI as failed until a successful run, or explicitly document an approved release exception. No stable promotion yet.
+
+### Current validation policy (supersedes historical hosted CI gates)
+
+Local source/contract tests and interactive Windows acceptance are the release gates. Hosted Actions is optional and manual-dispatch only, not a prerequisite. Workflow #17 was blocked before job execution by an account billing restriction, confirmed by the operator's annotation. Do not label hosted CI PASS. After version-label-only promotion, run the local source tests and Git hook syntax check, install, restart and verify v1.1.0 status and brief smoke. Do not repeat the full accepted runtime suite unless functional source changes. Tag the verified final commit; keep historical results intact.

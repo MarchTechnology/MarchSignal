@@ -4,7 +4,7 @@ Windows PowerShell command completion and interaction notifications by MarchTech
 
 ## Status
 
-Version 1.1.0-rc.4 is the experimental Read-Host branch based on the renamed 1.0.2 baseline. Validate the baseline first. This branch is not stable.
+Version 1.1.0 contains the locally accepted rc.4 runtime, including Read-Host monitoring and dedicated MTA activation/transport. Final version installation verification and release tag are pending. Windows can still restrict foreground activation, and other hosts/configurations are not guaranteed.
 
 ## Requirements
 
@@ -56,14 +56,14 @@ Rollback restores the saved profile, potentially including the original MarchNot
 
 ## Validation
 
-Run `pwsh -NoProfile -File tests/Test-Source.ps1` and the manual tests in [docs/TESTING.md](docs/TESTING.md). No live desktop automation is claimed in CI.
+Run `pwsh -NoProfile -STA -File tests/Test-Source.ps1` and the relevant manual tests in [docs/TESTING.md](docs/TESTING.md). Use `sh -n git-ask-yesno.sh` from Git Bash for shell syntax. Local validation is required; hosted GitHub Actions is optional, manual-dispatch only, and does not validate interactive desktop behavior.
 
 See [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) and [MILESTONES.md](MILESTONES.md).
 
-## Experimental Read-Host
+## Read-Host interaction notifications
 
-The proxy derives native cmdlet parameter metadata and delegates input to Microsoft.PowerShell.Utility\\Read-Host. An independent in-process runspace receives only a session token, a monitor ID and a stop signal. It detects loss of console focus, posts an action toast and repeats it using ReminderSeconds. The proxy signals completion/cancellation and disposes the monitor. No hidden PowerShell child process and no prompt text or answer is passed to the monitor. Diagnostics are in `%LOCALAPPDATA%/MarchSignal/readhost-monitor.log`; callback lines have KIND=READHOST and MONITOR. Runtime verification is pending. Existing custom Read-Host commands are preserved. Set ReadHostEnabled to false in config.json and run MarchSignal reload to suppress the feature. Module-qualified Read-Host bypasses the proxy. Confirmation prompts and mandatory-parameter prompts are not included. Run F17–F22 in the test plan before merging.
+The proxy derives native cmdlet parameter metadata and delegates input to Microsoft.PowerShell.Utility\\Read-Host. An independent in-process runspace receives only a session token, a monitor ID and a stop signal. It detects loss of console focus, posts an action toast and repeats it using ReminderSeconds. The proxy signals completion/cancellation and disposes the monitor. No hidden PowerShell child process and no prompt text or answer is passed to the monitor. Diagnostics are in `%LOCALAPPDATA%/MarchSignal/readhost-monitor.log`; callback lines have KIND=READHOST and MONITOR. Local runtime acceptance passed on the tested Windows/PowerShell configuration. Existing custom Read-Host commands are preserved. Set ReadHostEnabled to false in config.json and run MarchSignal reload to suppress the feature. Module-qualified Read-Host bypasses the proxy. Confirmation prompts and mandatory-parameter prompts are not included. See F17–F22 in the test plan when changing this feature.
 
-The experimental activation registrar initializes the Toolkit manager and subscribes from a dedicated background MTA thread, which remains alive until process exit. The normal console can remain STA. Registration is lazy and process-wide; `MarchSignal status` reports host and registrar apartment/thread, and `callback-registration.log` records registration. Another module initializing the same Toolkit manager before MarchSignal can defeat first-initialization placement; restart and test with a clean console. The status reports MarchSignal registration thread, not an independently measured COM class factory apartment.
+The activation registrar initializes the Toolkit manager and subscribes from a dedicated background MTA thread, which remains alive until process exit. The normal console can remain STA. Registration is lazy and process-wide; `MarchSignal status` reports host and registrar apartment/thread, and `callback-registration.log` records registration. Another module initializing the same Toolkit manager before MarchSignal can defeat first-initialization placement; restart and test with a clean console. The status reports MarchSignal registration thread, not an independently measured COM class factory apartment.
 
-rc.4 uses BurntToast for content building and assembly loading, but constructs WinRT XML and toast instances, creates the notifier, calls Show, and removes exact tag/group pairs on the process-lifetime MTA registrar. Calls use a bounded queue and caller deadlines; a blocked WinRT call cannot be forcibly cancelled, but cancelled sends are skipped or removed if the call later returns. `%LOCALAPPDATA%/MarchSignal/toast-transport.log` records operation stages without XML or input contents. This is experimental and requires Windows validation.
+Version 1.1.0 uses BurntToast for content building and assembly loading, but constructs WinRT XML and toast instances, creates the notifier, calls Show, and removes exact tag/group pairs on the process-lifetime MTA registrar. Calls use a bounded queue and caller deadlines; a blocked WinRT call cannot be forcibly cancelled, but cancelled sends are skipped or removed if the call later returns. `%LOCALAPPDATA%/MarchSignal/toast-transport.log` records operation stages without XML or input contents. Local Windows acceptance passed; a non-returning WinRT operation remains a limitation.

@@ -6,3 +6,6 @@
 - D004: keep profile loader modular and preserve existing configuration; legacy files retained for rollback.
 - D005: main holds renamed stable-intended baseline; feature branch for Read-Host. Do not promote candidate until Windows tests pass.
 - D006: repository checkout is the update source; explicit fast-forward only. No remote script execution at startup.
+
+- D007: local-first validation. Required gates are local source/contract tests and interactive Windows acceptance, including rollback when installer changes. GitHub Actions is optional, manual dispatch only; no routine push/PR builds or documentation-only runs. Operator requested minimizing unnecessary Actions usage; workflow #17 never started due to account billing lock. Preserve historical failure evidence; do not describe hosted CI as passed. Use hosted automation only for a concrete need. No billing or organization policy changes.
+- D008: promote the accepted rc.4 implementation to v1.1.0 without runtime logic changes; final version label verification and release tag follow. Do not require repetition of the entire runtime suite for documentation/version-label-only changes.
