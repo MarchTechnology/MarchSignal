@@ -1,4 +1,4 @@
-# M4-D2-D2-B1: staged package integration, no installer or profile changes.
+# M4-D2-D2-B2: installed package integration. Historical staged probe is at 75988a1.
 [CmdletBinding()]
 param([Parameter(Mandatory)][ValidateSet('Disabled','Control','Input','Getpass','Exit7')][string]$Case)
 $ErrorActionPreference = 'Stop'
@@ -6,13 +6,14 @@ $oldExit = $global:LASTEXITCODE
 $work = $null
 try {
     $status = MarchSignal status
-    if ($status.Version -ne '1.3.0-rc.3' -or -not $status.NpxLookup.Active -or
+    if ($status.Version -ne '1.3.0-rc.4' -or -not $status.PythonLauncherAvailable -or -not $status.NpxLookup.Active -or
         -not $status.InteractionEnabled -or -not $status.NpmProfileCooperative -or
         (Test-Path Env:NODE_OPTIONS) -or (Test-Path Env:MARCHSIGNAL_PYTHON_TRACE) -or $env:CI) {
-        throw 'Expected active rc.3 with clean diagnostic environment.'
+        throw 'Expected active rc.4 with clean diagnostic environment.'
     }
+    if ($Case -ne 'Disabled' -and -not $status.PythonIntegrationEnabled) { throw 'Enable PythonIntegrationEnabled first.' }
     $root = Split-Path -Parent $PSScriptRoot
-    foreach ($name in @('NpmMonitor.ps1','NpmTraceState.ps1')) {
+    foreach ($name in @('NpmMonitor.ps1','NpmTraceState.ps1','PythonIntegration.ps1','MarchSignalPython.py')) {
         if (([IO.File]::ReadAllText((Join-Path $root $name)) -replace '\r\n',([string][char]10)) -cne
             ([IO.File]::ReadAllText((Join-Path $global:MarchSignalRoot $name)) -replace '\r\n',([string][char]10))) {
             throw "Installed consumer differs: $name"
@@ -33,15 +34,14 @@ try {
     foreach ($name in $envNames) { $envBefore[$name] = [Environment]::GetEnvironmentVariable($name,'Process') }
     $work = Join-Path ([IO.Path]::GetTempPath()) ('MarchSignal package ' + [guid]::NewGuid().ToString('N'))
     $null = [IO.Directory]::CreateDirectory($work)
-    Copy-Item -LiteralPath (Join-Path $root 'MarchSignalPython.py') -Destination $work
+    Copy-Item -LiteralPath (Join-Path $global:MarchSignalRoot 'MarchSignalPython.py') -Destination $work
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'PythonPackagedApplication.py') -Destination $work
     $script = Join-Path $work 'PythonPackagedApplication.py'
-    . (Join-Path $root 'PythonIntegration.ps1')
     $evidence = @{}
     [string[]]$arguments = @($Case, '', 'two words', 'literal"quote', 'tail slash\', 'space and slash\', '--flag', ('unicode-' + [char]0x03A9))
     Push-Location $work
     try {
-        Invoke-MarchSignalPython -PythonExe $python -ScriptPath $script -ArgumentList $arguments -NoBytecode -DisableInteraction:($Case -eq 'Disabled') -TimeoutSeconds 180 -Evidence $evidence
+        Invoke-MarchSignalPython -PythonExe $python -ScriptPath $script -ArgumentList $arguments -NoBytecode -DisableInteraction:($Case -eq 'Disabled' -and $status.PythonIntegrationEnabled) -TimeoutSeconds 180 -Evidence $evidence
         $actualExit = $LASTEXITCODE
     } finally { Pop-Location }
     $once = [IO.File]::Exists((Join-Path $work 'invocation.marker')) -and
@@ -103,11 +103,11 @@ try {
     $pass = ($once -and $actualExit -eq $expectedExit -and $evidence.ExitCode -eq $expectedExit -and $bridgePass -and $cleanup -and
         ($callbackVerified -eq ($expectedPrompts -eq 1)) -and -not ($integrity.PSObject.Properties.Value -contains $false) -and $remaining -eq 0)
     [pscustomobject]@{
-        Case=$Case; ExpectedExit=$expectedExit; ActualExit=$actualExit; SingleInvocationMarker=$once; BridgePass=$bridgePass
+        Case=$Case; PythonIntegrationEnabled=$status.PythonIntegrationEnabled; ExpectedExit=$expectedExit; ActualExit=$actualExit; SingleInvocationMarker=$once; BridgePass=$bridgePass
         LauncherEvidence=$evidence; CallbackVerified=$callbackVerified; CallbackRecords=$callbackRecords; MonitorRecords=$monitorRecords
         MonitorCleanupVerified=$cleanup; Integrity=$integrity; RemainingMonitorRunspaces=$remaining; Pass=$pass
     } | ConvertTo-Json -Depth 10
-    if (-not $pass) { throw 'Staged Python package contract failed.' }
+    if (-not $pass) { throw 'Installed Python package contract failed.' }
     Write-Host "PASS: Staged Python package $Case."
 } finally {
     if ($work -and [IO.Directory]::Exists($work)) { Remove-Item -LiteralPath $work -Recurse -Force }
