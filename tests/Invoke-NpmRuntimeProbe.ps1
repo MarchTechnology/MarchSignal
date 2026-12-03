@@ -117,7 +117,7 @@ console.log('PASS: Package child has no diagnostic context.');
         try {
             if ($LookupNpx) {
                 $candidateCommand = Get-Command -Name $candidatePath -CommandType ExternalScript -ErrorAction Stop
-                $lookupRegistration = Start-MarchSignalNpxLookupCandidate -Original $npx -Candidate $candidateCommand
+                $lookupRegistration = Start-MarchSignalNpxLookupCandidate -Original $npx -Candidate $candidateCommand -RequireRuntimeIdentity
                 & $runner
             } else {
                 & {
@@ -139,7 +139,7 @@ console.log('PASS: Package child has no diagnostic context.');
         }
         if ($LookupNpx) {
             if ($null -eq $lookupRegistration -or $lookupRegistration.State.Redirects -ne 1 -or
-                $lookupRegistration.State.RejectedChangedFiles -ne 0 -or -not $lookupRemoved) {
+                $lookupRegistration.State.RejectedChangedFiles -ne 0 -or $lookupRegistration.State.RejectedRuntimeIdentity -ne 0 -or -not $lookupRemoved) {
                 throw 'Unexpected lookup routing count or cleanup result.'
             }
             Write-Host 'PASS: Actual npx lookup redirected once; owned handler removed.'
