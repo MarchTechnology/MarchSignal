@@ -4,7 +4,7 @@
 |---|---|---|
 | M0 | MarchNotify 1.0.2 completion, Git interaction, direct callback, multi-window routing, failover, cleanup | Runtime PASS on original name |
 | M1 | MarchSignal repository bootstrap, namespace migration, Git updater, installer and rollback | Nine primary acceptance checks and shared installer rollback PASS |
-| M2 | Read-Host ordinary, secure and masked input, reminders, cancellation and regression | Complete: v1.1.0 local acceptance PASS; tag publication pending |
+| M2 | Read-Host ordinary, secure and masked input, reminders, cancellation and regression | Complete: v1.1.0 local acceptance PASS and annotated tag published |
 | M3 | PowerShell confirmation and mandatory parameters | Planned; host-specific feasibility required |
 | M4 | npm/pnpm, SSH, Python and other CLI interaction | Planned; per-application detection, not universal |
 
@@ -71,3 +71,7 @@ The operator provided the hosted workflow #17 annotation: the job did not start 
 ### v1.1.0 final acceptance — 2026-12-03
 
 Tested main commit 81ed3f67c8037a726fc30ffff950b9214e2832dd. Git diff validation, all five source/contract test groups, installation and reopened version 1.1.0 status PASS on PowerShell 7.6.10 STA. The exact Git blob of git-ask-yesno.sh (327ec4e995dfd6e05b183f93029608069f027062) was independently checked with POSIX sh -n in a Linux environment; Windows Git interaction already passed on unchanged runtime. Final smoke 2/2: READHOST 24 ms, COMPLETION 20 ms, both VERIFIED=True, ATTEMPTS=1, FOCUSED; native input correct, registrar MTA, no remaining monitor runspaces. All planned local acceptance gates closed; M2 complete. This documentation-only commit records evidence; runtime source is identical to tested main. Ready for annotated v1.1.0 tag. Tag/release publication not yet performed; hosted CI optional and not represented as PASS. Next M3 is a separate feasibility phase, not a claim of generic host-prompt detection.
+
+### v1.1.0 tag publication — 2026-12-03
+
+Operator Git output confirms annotated v1.1.0 tag creation and successful push to origin, pointing to accepted documentation commit 2ffb0eb220268d5c795d6996abc38f00439ac050. M2 closed. No separate GitHub Release object is claimed. Main stays on stable runtime; GitHub Actions manual-only. Begin M3 feasibility in feat/powershell-interaction; no installation or runtime changes for initial probes.
