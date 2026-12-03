@@ -1,13 +1,13 @@
-# Cooperative launcher helper, not loaded by installer yet. No vendor/profile edits.
+# Cooperative launcher helper; no automatic launcher replacement.
 # The caller retains its original launcher for all unsupported cases.
-function Get-MarchSignalLauncherFingerprint {
+function global:Get-MarchSignalLauncherFingerprint {
     param([string]$Path)
     $value = [IO.File]::ReadAllText($Path).Replace([string][char]13+[char]10,[string][char]10).Replace([string][char]13,[string][char]10)
     $bytes = [Text.Encoding]::UTF8.GetBytes($value)
     $header = [Text.Encoding]::ASCII.GetBytes("blob $($bytes.Length)" + [char]0)
     [Convert]::ToHexString([Security.Cryptography.SHA1]::HashData([byte[]]($header+$bytes))).ToLowerInvariant()
 }
-function Test-MarchSignalLauncherArguments {
+function global:Test-MarchSignalLauncherArguments {
     param([AllowEmptyCollection()][object[]]$ArgumentList)
     if ($ArgumentList.Count -eq 0) { return $false }
     # Only conservative, already evaluated string arguments. No shell expansion,
@@ -18,7 +18,7 @@ function Test-MarchSignalLauncherArguments {
     }
     return $true
 }
-function Resolve-MarchSignalCooperativeLaunch {
+function global:Resolve-MarchSignalCooperativeLaunch {
     param(
         [ValidateSet('npm','npx')][string]$Launcher,
         [string]$ShimPath,
@@ -70,4 +70,26 @@ function Resolve-MarchSignalCooperativeLaunch {
     } catch {
         # Caller falls back to its original launcher before execution.
     } finally { $global:LASTEXITCODE = $oldExit }
+}
+
+function global:Test-MarchSignalNpmInvocation {
+    param([string]$Statement,[bool]$ExpectingInput)
+    if ($ExpectingInput -or [string]::IsNullOrWhiteSpace($Statement)) { return $false }
+    $tokens = $null
+    $parseErrors = $null
+    $ast = [Management.Automation.Language.Parser]::ParseInput($Statement,[ref]$tokens,[ref]$parseErrors)
+    if ($parseErrors.Count -or $ast.EndBlock.Statements.Count -ne 1) { return $false }
+    $pipeline = $ast.EndBlock.Statements[0]
+    if ($pipeline -isnot [Management.Automation.Language.PipelineAst] -or $pipeline.PipelineElements.Count -ne 1) { return $false }
+    $command = $pipeline.PipelineElements[0]
+    if ($command -isnot [Management.Automation.Language.CommandAst] -or $command.GetCommandName() -ine 'npm' -or
+        $command.Redirections.Count -ne 0 -or $command.InvocationOperator -ne [Management.Automation.Language.TokenKind]::Unknown) { return $false }
+    foreach ($element in $command.CommandElements) {
+        if ($element -is [Management.Automation.Language.StringConstantExpressionAst]) { continue }
+        if ($element -is [Management.Automation.Language.CommandParameterAst] -and
+            ($null -eq $element.Argument -or $element.Argument -is [Management.Automation.Language.StringConstantExpressionAst])) { continue }
+        if ($element -is [Management.Automation.Language.VariableExpressionAst] -and $element.Splatted) { continue }
+        return $false
+    }
+    return $true
 }

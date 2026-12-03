@@ -57,3 +57,5 @@
 - D031: accept C2-C2 8/8; test temporary local copy of exact audited npm profile function before persistent opt-in wiring. Preserve MarchJson precedence and original native route, require conservative invocation shape, verify original function unchanged. Defer npx automatic wiring until argument semantics supported.
 
 - D032: temporary profile candidate routes correctly, but verification in same Function provider scope failed. Use lexical child-scope declaration and natural unwind, then verify original hash/options and preserve exit; regression test normal/exception paths. No claim of acceptance until full probe passes.
+
+- D033: accept temporary npm runtime/identity; preserve focus guards after CORE_WINDOW timeout. Explicit hash-gated profile opt-in with preview and installer backup; no default custom launcher replacement. Foreground and rollback remain separate gates.

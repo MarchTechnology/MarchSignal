@@ -4,12 +4,15 @@ param(
     [Parameter(Mandatory)][ValidateSet('npm','npx')][string]$Launcher,
     [Parameter(Mandatory)][ValidateSet('Decline','Accept','No','Yes','Passthrough')][string]$Case,
     [switch]$Cooperative,
-    [switch]$ActualNpm
+    [switch]$ActualNpm,
+    [switch]$PersistentNpm
 )
 $ErrorActionPreference = 'Stop'
 if ($ActualNpm -and ($Cooperative -or $Launcher -ne 'npm')) { throw 'ActualNpm requires npm and cannot be combined with Cooperative.' }
 $PSNativeCommandUseErrorActionPreference = $false
-if ((MarchSignal status).Version -ne '1.3.0-rc.1') { throw 'Expected installed 1.3.0-rc.1.' }
+$status = MarchSignal status
+if ($status.Version -notin '1.3.0-rc.1','1.3.0-rc.2') { throw 'Expected installed rc.1 or rc.2.' }
+if ($PersistentNpm -and ($ActualNpm -or $Cooperative -or $Launcher -ne 'npm' -or $status.Version -ne '1.3.0-rc.2' -or -not $status.NpmProfileCooperative -or -not $status.NpmLauncherResolverAvailable)) { throw 'PersistentNpm requires the installed rc.2 cooperative profile.' }
 if (-not $IsWindows -or $Host.Name -ne 'ConsoleHost' -or [Console]::IsInputRedirected -or [Console]::IsOutputRedirected) { throw 'Interactive Windows ConsoleHost required.' }
 if ((Test-Path Env:NODE_OPTIONS) -or $env:CI -or @(Get-ChildItem Env: | Where-Object Name -Match '^(npm_config_|MARCHSIGNAL_(NPM_|PROBE_))').Count) { throw 'Existing configuration/diagnostic environment present.' }
 . (Join-Path $PSScriptRoot 'ProbeEnvironment.ps1')
@@ -83,7 +86,9 @@ console.log('PASS: Package child has no diagnostic context.');
     }
     $start = [DateTimeOffset]::UtcNow
     $global:LASTEXITCODE = -9999
-    if ($ActualNpm) {
+    if ($PersistentNpm) {
+        npm @nativeArgs
+    } elseif ($ActualNpm) {
         $originalCommand = Get-Command npm -CommandType Function -ErrorAction Stop
         if ($originalCommand.Options -band [Management.Automation.ScopedItemOptions]::AllScope) {
             throw 'AllScope npm function is unsupported by the temporary candidate.'
@@ -121,7 +126,7 @@ console.log('PASS: Package child has no diagnostic context.');
     $records = @(Get-Content -LiteralPath $log -Tail 100 -ErrorAction Stop | ForEach-Object {
         try { ConvertFrom-Json -InputObject $_ -DateKind String } catch {}
     } | Where-Object { $_.Pid -eq $PID -and [DateTimeOffset]::Parse($_.Utc) -ge $start })
-    if ($ActualNpm -and $Case -eq 'Passthrough') {
+    if (($ActualNpm -or $PersistentNpm) -and $Case -eq 'Passthrough') {
         if ($records.Count -ne 0) { throw 'Original native passthrough unexpectedly invoked adapter.' }
         $record = [pscustomobject]@{Mode='OriginalNative';Ready=$false;BeginCount=0;EndCount=0;ActiveAtExit=0;MonitorStarts=0;MonitorStops=0;MonitorIds=@();StopReason='NotStarted';ErrorType=$null}
     } else {
@@ -133,7 +138,7 @@ console.log('PASS: Package child has no diagnostic context.');
     $childOK = if ($Case -in 'Accept','Yes') { [IO.File]::Exists((Join-Path $project 'child-check.ok')) } else { $null }
     $envOK = Test-ProbeEnvironmentSnapshot -Snapshot $before
     $remaining = @(Get-Runspace | Where-Object { $_.Name -like 'MarchSignal.Npm.*' -or $_.Name -like 'MarchSignal.ReadHost.*' }).Count
-    $modeOK = if ($Case -eq 'Passthrough') { $record.Mode -eq $(if ($ActualNpm) { 'OriginalNative' } else { 'Passthrough' }) -and -not $record.Ready -and $record.StopReason -eq 'NotStarted' } else { $record.Mode -eq 'Bridge' -and $record.Ready -and $record.StopReason -eq 'ParentFinished' }
+    $modeOK = if ($Case -eq 'Passthrough') { $record.Mode -eq $(if ($ActualNpm -or $PersistentNpm) { 'OriginalNative' } else { 'Passthrough' }) -and -not $record.Ready -and $record.StopReason -eq 'NotStarted' } else { $record.Mode -eq 'Bridge' -and $record.Ready -and $record.StopReason -eq 'ParentFinished' }
     $pass = $modeOK -and -not $record.ErrorType -and $exitCode -eq $expectedExit -and $record.BeginCount -eq $expected -and
         $record.EndCount -eq $expected -and $record.ActiveAtExit -eq 0 -and $record.MonitorStarts -eq $expected -and
         $record.MonitorStops -eq $expected -and $childOK -ne $false -and $envOK -and $remaining -eq 0

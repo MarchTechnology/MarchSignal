@@ -2,7 +2,8 @@
 [CmdletBinding(DefaultParameterSetName='Install')]
 param(
     [Parameter(ParameterSetName='Uninstall',Mandatory)][switch]$Uninstall,
-    [Parameter(ParameterSetName='Rollback',Mandatory)][string]$Rollback
+    [Parameter(ParameterSetName='Rollback',Mandatory)][string]$Rollback,
+    [Parameter(ParameterSetName='Install')][ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$NpmProfileBodySHA256
 )
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows -or $PSVersionTable.PSVersion.Major -lt 7) { throw 'Requires PowerShell 7 on Windows.' }
@@ -13,8 +14,8 @@ $begin = '# >>> MarchSignal managed loader >>>'
 $end = '# <<< MarchSignal managed loader <<<'
 $legacyBegin = '# >>> MarchNotify managed loader >>>'
 $legacyEnd = '# <<< MarchNotify managed loader <<<'
-$files = @('ConsoleWindow.ps1','Interaction.ps1','NativeCallback103.cs','GitAskYesNo.ps1','git-ask-yesno.sh','MarchSignal.ps1','config.default.json','Install.ps1','Update.ps1','README.md','ReadHost.ps1','ReadHostMonitor.ps1','NpmIntegration.ps1','NpmMonitor.ps1','NpmTraceState.ps1','NpmPreload.cjs')
-$optional = @('ReadHost.ps1','ReadHostMonitor.ps1','NpmIntegration.ps1','NpmMonitor.ps1','NpmTraceState.ps1','NpmPreload.cjs')
+$files = @('ConsoleWindow.ps1','Interaction.ps1','NativeCallback103.cs','GitAskYesNo.ps1','git-ask-yesno.sh','MarchSignal.ps1','config.default.json','Install.ps1','Update.ps1','README.md','ReadHost.ps1','ReadHostMonitor.ps1','NpmIntegration.ps1','NpmMonitor.ps1','NpmTraceState.ps1','NpmPreload.cjs','NpmLauncher.ps1','NpmProfilePatch.ps1')
+$optional = @('ReadHost.ps1','ReadHostMonitor.ps1','NpmIntegration.ps1','NpmMonitor.ps1','NpmTraceState.ps1','NpmPreload.cjs','NpmLauncher.ps1','NpmProfilePatch.ps1')
 $tracked = @($files + $optional + 'config.json' + 'source-repo.txt' | Select-Object -Unique)
 function Get-LoaderPattern([string]$Start,[string]$Finish) {
     '(?ms)^' + [regex]::Escape($Start) + '\r?\n.*?^' + [regex]::Escape($Finish) + '[ \t]*(?:\r?\n|$)'
@@ -87,6 +88,12 @@ if (-not $Uninstall) {
         if (-not (Test-Path -LiteralPath $candidateConfig -PathType Leaf)) { $candidateConfig = Join-Path $PSScriptRoot 'config.default.json' }
     }
     $null = Get-Content -LiteralPath $candidateConfig -Raw | ConvertFrom-Json -ErrorAction Stop
+}
+if ($NpmProfileBodySHA256) {
+    . (Join-Path $PSScriptRoot 'NpmProfilePatch.ps1')
+    $patch = Get-MarchSignalNpmProfilePatch -ProfileText $newProfile -ExpectedBodyHash $NpmProfileBodySHA256
+    $newProfile = $patch.Text
+    Write-Host "Cooperative npm profile: changed=$($patch.Changed); candidate=$($patch.CandidateHash)"
 }
 Assert-Parse $newProfile 'updated profile'
 $backup = Join-Path (Join-Path $destination 'backups') ((Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '-' + [guid]::NewGuid().ToString('N').Substring(0,8))

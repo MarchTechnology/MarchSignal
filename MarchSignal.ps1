@@ -5,6 +5,7 @@ try {
     . "$PSScriptRoot\Interaction.ps1"
     . "$PSScriptRoot\ReadHost.ps1"
     . "$PSScriptRoot\NpmIntegration.ps1"
+    . "$PSScriptRoot\NpmLauncher.ps1"
     $mnWindow = [MarchSignal.NativeWindowV1]::GetConsoleWindow()
     if ($mnWindow -eq [IntPtr]::Zero -or -not [MarchSignal.NativeWindowV1]::IsWindowVisible($mnWindow)) {
         return # Deliberately do not guess the HWND for pseudoconsole hosts.
@@ -91,7 +92,7 @@ function global:MarchSignal {
     switch ($Command.ToLowerInvariant()) {
         'help' {
             @'
-MarchSignal 1.3.0-rc.1 - PowerShell notifications
+MarchSignal 1.3.0-rc.2 - PowerShell notifications
   MarchSignal status
   MarchSignal enable | disable
   MarchSignal edit | reload
@@ -106,7 +107,7 @@ Use test focus to send a clickable notification after 5 seconds.
         }
         'status' {
             [pscustomobject]@{
-                Version = '1.3.0-rc.1'
+                Version = '1.3.0-rc.2'
                 ConfigPath = $path
                 Enabled = $global:MarchSignalConfig.Enabled
                 MinimumSeconds = $global:MarchSignalConfig.MinimumSeconds
@@ -117,6 +118,8 @@ Use test focus to send a clickable notification after 5 seconds.
                 ReadHostHookActive = (Test-MarchSignalReadHostHook)
                 InteractionEnabled = $global:MarchSignalConfig.InteractionEnabled
                 NpmAdapterAvailable = [bool](Get-Command Invoke-MarchSignalNpm -CommandType Function -ErrorAction Ignore)
+                NpmLauncherResolverAvailable = [bool](Get-Command Resolve-MarchSignalCooperativeLaunch -CommandType Function -ErrorAction Ignore)
+                NpmProfileCooperative = [bool]((Get-Command npm -CommandType Function -ErrorAction Ignore).Definition -like '*# >>> MarchSignal cooperative npm >>>*')
                 ReminderSeconds = $global:MarchSignalConfig.ReminderSeconds
                 ShowCommandLine = $global:MarchSignalConfig.ShowCommandLine
                 ShowGitQuestion = $global:MarchSignalConfig.ShowGitQuestion
