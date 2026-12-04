@@ -70,7 +70,7 @@ try {
                 return [pscustomobject]@{ExitCode=$null;TimedOut=$true;Output=''}
             }
             if (-not $outTask.Wait(2000) -or -not $errTask.Wait(2000)) { throw 'Metadata stream drain timed out.' }
-            [pscustomobject]@{ExitCode=$process.ExitCode;TimedOut=$false;Output=($outTask.GetAwaiter().GetResult() -replace '\x00','').Trim()}
+            [pscustomobject]@{ExitCode=$process.ExitCode;TimedOut=$false;Output=($outTask.GetAwaiter().GetResult() -replace '[\x00\uFEFF]','').Trim()}
         } finally {
             if ($started -and -not $process.HasExited) {
                 $process.Kill()
@@ -81,25 +81,26 @@ try {
     }
     $wsl = Get-Command wsl.exe -CommandType Application -ErrorAction Ignore
     $docker = Get-Command docker.exe -CommandType Application -ErrorAction Ignore
-    $installed = $null
-    $running = $null
+    $notRun = [pscustomobject]@{ExitCode=$null;TimedOut=$null;Output=''}
+    $installed = $notRun
+    $running = $notRun
     $ubuntu = @()
     if ($wsl) {
         $installed = Invoke-LocalMetadata -Path $wsl.Path -Arguments @('--list','--quiet')
         $running = Invoke-LocalMetadata -Path $wsl.Path -Arguments @('--list','--running','--quiet')
-        if ($installed.ExitCode -eq 0 -and $running.ExitCode -eq 0) {
+        if ($installed.ExitCode -eq 0) {
             $names = @($installed.Output -split '\r?\n' | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^Ubuntu(?:-[0-9.]+(?:-LTS)?)?$' })
             $runningNames = @($running.Output -split '\r?\n' | ForEach-Object { $_.Trim() })
             $ubuntu = @(foreach ($name in $names) {
-                $isRunning = $name -cin $runningNames
-                $probe = $null
+                $isRunning = if ($running.ExitCode -eq 0) {$name -cin $runningNames} else {$null}
+                $probe = $notRun
                 if ($isRunning) {
                     $probe = Invoke-LocalMetadata -Path $wsl.Path -Arguments @('--distribution',$name,'--exec','/bin/sh','-c','for p in /usr/sbin/sshd /usr/bin/ssh-keygen /usr/bin/python3; do if [ -x "$p" ]; then printf "%s=yes\n" "$p"; else printf "%s=no\n" "$p"; fi; done')
                 }
                 $lines = @($probe.Output -split '\r?\n' | ForEach-Object { $_.Trim() })
                 [pscustomobject]@{
                     Distribution=$name; Running=$isRunning; ProbeExitCode=$probe.ExitCode
-                    ProbeTimedOut=if ($probe) {$probe.TimedOut} else {$null}
+                    ProbeTimedOut=$probe.TimedOut
                     SshdPresent=if ($probe -and $probe.ExitCode -eq 0) {'/usr/sbin/sshd=yes' -cin $lines} else {$null}
                     SshKeygenPresent=if ($probe -and $probe.ExitCode -eq 0) {'/usr/bin/ssh-keygen=yes' -cin $lines} else {$null}
                     Python3Present=if ($probe -and $probe.ExitCode -eq 0) {'/usr/bin/python3=yes' -cin $lines} else {$null}
@@ -107,7 +108,7 @@ try {
             })
         }
     }
-    $dockerProbe = $null
+    $dockerProbe = $notRun
     if ($docker) {
         $dockerProbe = Invoke-LocalMetadata -Path $docker.Path -Docker -Arguments @('--host','npipe:////./pipe/dockerDesktopLinuxEngine','info','--format','{{.OSType}}')
     }
