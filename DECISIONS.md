@@ -169,3 +169,5 @@ L06 Input bridge itself worked: READY/BEGIN/END, one monitor start/stop, active0
 - D084: accept installed actual Ctrl+C 26/26 with canceled parent pipeline, sentinel73 preserved and no assumed child exit code. Close planned cooperative Python scope, proceed offline SSH keygen ground truth and read-only console-mode comparison before any automatic detection; no real keys/credentials, server connections, global askpass or trust modifications.
 
 - D085: accept offline SSH boundary 18/18; two native raw intervals are candidate telemetry only. Compare native overwrite decline and deliberately synthetic bounded raw-without-input control in a disposable console; no runtime detector or mode mutation, no real credentials or SSH connections.
+
+- D086: accept SSH specificity 22/22; reject raw-mode-only automatic prompt detection based on native overwrite false negative and synthetic raw false positive. Verify existing explicit operation scope with native keygen passphrase and overwrite decline; no global SSH hooks or input interception.
