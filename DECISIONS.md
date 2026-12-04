@@ -171,3 +171,5 @@ L06 Input bridge itself worked: READY/BEGIN/END, one monitor start/stop, active0
 - D085: accept offline SSH boundary 18/18; two native raw intervals are candidate telemetry only. Compare native overwrite decline and deliberately synthetic bounded raw-without-input control in a disposable console; no runtime detector or mode mutation, no real credentials or SSH connections.
 
 - D086: accept SSH specificity 22/22; reject raw-mode-only automatic prompt detection based on native overwrite false negative and synthetic raw false positive. Verify existing explicit operation scope with native keygen passphrase and overwrite decline; no global SSH hooks or input interception.
+
+- D087: accept offline explicit SSH scope 25/25. Do not promote it to automatic SSH prompt detection. Begin Plink 0.85 metadata-only capability gate and existing local fixture inventory; no credentials, network or configuration changes. Select a loopback authentication fixture only after capability evidence.
