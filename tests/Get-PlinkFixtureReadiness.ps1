@@ -79,8 +79,20 @@ try {
             $process.Dispose()
         }
     }
-    $wsl = Get-Command wsl.exe -CommandType Application -ErrorAction Ignore
-    $docker = Get-Command docker.exe -CommandType Application -ErrorAction Ignore
+    # Preserve discovery order, but pass exactly one ApplicationInfo path to ProcessStartInfo.
+    # Get-Command can return several matches (System32, WSL package, WindowsApps).
+    $wslCandidates = @(Get-Command wsl.exe -CommandType Application -All -ErrorAction Ignore)
+    $dockerCandidates = @(Get-Command docker.exe -CommandType Application -All -ErrorAction Ignore)
+    $wsl = $wslCandidates | Select-Object -First 1
+    $docker = $dockerCandidates | Select-Object -First 1
+    foreach ($client in @($wsl, $docker)) {
+        if ($null -ne $client -and
+            ($client -isnot [System.Management.Automation.ApplicationInfo] -or
+             [string]::IsNullOrWhiteSpace($client.Path) -or
+             -not [IO.Path]::IsPathFullyQualified($client.Path))) {
+            throw 'Expected one fully qualified application path.'
+        }
+    }
     $notRun = [pscustomobject]@{ExitCode=$null;TimedOut=$null;Output=''}
     $installed = $notRun
     $running = $notRun
@@ -116,12 +128,16 @@ try {
     $preferred = @($ubuntu | Where-Object { $_.Running -and $_.SshdPresent -and $_.SshKeygenPresent })
     $fixtureReadiness = [pscustomobject]@{
         WslCommandPresent=[bool]$wsl
+        WslCandidateCount=$wslCandidates.Count
+        WslSelectedPath=$wsl.Path
         WslInstalledListExitCode=$installed.ExitCode
         WslInstalledListTimedOut=$installed.TimedOut
         WslRunningListExitCode=$running.ExitCode
         WslRunningListTimedOut=$running.TimedOut
         Ubuntu=$ubuntu
         DockerCommandPresent=[bool]$docker
+        DockerCandidateCount=$dockerCandidates.Count
+        DockerSelectedPath=$docker.Path
         DockerLocalProbeExitCode=$dockerProbe.ExitCode
         DockerLocalProbeTimedOut=$dockerProbe.TimedOut
         DockerLocalLinuxEngineReady=$linuxEngine

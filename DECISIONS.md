@@ -175,3 +175,5 @@ L06 Input bridge itself worked: READY/BEGIN/END, one monitor start/stop, active0
 - D087: accept offline explicit SSH scope 25/25. Do not promote it to automatic SSH prompt detection. Begin Plink 0.85 metadata-only capability gate and existing local fixture inventory; no credentials, network or configuration changes. Select a loopback authentication fixture only after capability evidence.
 
 - D088: accept Plink capability 17/17. Prefer already-running Ubuntu for local fixture readiness, then explicit local Docker Linux engine; no starting stopped distro or service, install, image pull, container launch, SSH connection or trust changes in C2-A. Require isolated synthetic fixture and loopback proof separately before authentication. No automatic prompt claims.
+
+- D089: C2-A remains pending after multiple WSL paths were coerced into a single invalid filename. Select one application in discovery order for both WSL and Docker, expose resolution metadata, and retry C2-A; no PATH or installed runtime changes.
